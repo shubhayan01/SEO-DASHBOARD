@@ -170,15 +170,32 @@ export async function runSync({ read, write, clientsFile, owner = null }) {
         return resultsCache.get(reportId);
       };
       const snapshotFrom = (b) => ({
+        // flat summary (portfolio table + quick KPIs)
         reviews: b.reviews?.count ?? null,
         avgRating: b.reviews?.avgRating ?? null,
         citations: b.citations?.count ?? null,
         napConsistency: b.citations?.napConsistency ?? null,
         domainAuthority: b.domainAuthority ?? null,
         backlinks: b.backlinks ?? null,
+        photos: b.photos ?? null,
         top3: Array.isArray(b.localRankings) ? b.localRankings.filter((k) => k.inTop3).length : null,
         top10: Array.isArray(b.localRankings) ? b.localRankings.filter((k) => k.inTop10).length : null,
         reportUrl: b.reportUrl ?? null,
+        wlReportUrl: b.wlReportUrl ?? null,
+        // business info
+        businessName: b.businessName ?? null,
+        address: b.address ?? null,
+        telephone: b.telephone ?? null,
+        website: b.website ?? null,
+        profileUrl: b.profileUrl ?? null,
+        claimed: b.claimed ?? null,
+        categories: Array.isArray(b.categories) ? b.categories : [],
+        openingHours: Array.isArray(b.openingHours) ? b.openingHours : [],
+        reviewContent: b.reviewContent ?? null,
+        // full real rankings + competitors (so even the free-tier live site,
+        // served from this seed data, shows everything without a live call)
+        localRankings: Array.isArray(b.localRankings) ? b.localRankings : [],
+        competitors: Array.isArray(b.competitors) ? b.competitors : [],
         collectedAt: new Date().toISOString(),
       });
       // Commit a chosen report onto a target: store the mapping, enable the

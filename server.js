@@ -376,14 +376,9 @@ async function resolveDashboard(client) {
     jobs.push(
       fetchBrightLocal(bl.locationId, { gbpReportId: bl.gbpReportId, owner: client.owner }).then((r) => {
         if (r.available) {
-          const mockBl = data.brightlocal || {};
-          data.brightlocal = {
-            ...mockBl,
-            ...r.brightlocal,
-            citations: { ...mockBl.citations, ...r.brightlocal.citations },
-            reviews: { ...mockBl.reviews, ...r.brightlocal.reviews },
-            localRankings: r.brightlocal.localRankings?.length ? r.brightlocal.localRankings : mockBl.localRankings,
-          };
+          // Accurate-only: use the REAL BrightLocal payload as-is (rankings,
+          // competitors, business info) — never blend in sample rankings.
+          data.brightlocal = { ...r.brightlocal };
           sources.bl = 'live';
         } else errors.bl = r.error;
       })
@@ -399,15 +394,27 @@ async function resolveDashboard(client) {
     const s = bl.snapshot;
     if (s && (s.reviews != null || s.citations != null || s.domainAuthority != null || s.avgRating != null)) {
       data.brightlocal = {
-        ...(data.brightlocal || {}),
+        hasData: true,
+        businessName: s.businessName ?? null,
+        address: s.address ?? null,
+        telephone: s.telephone ?? null,
+        website: s.website ?? null,
+        profileUrl: s.profileUrl ?? null,
+        claimed: s.claimed ?? null,
+        categories: Array.isArray(s.categories) ? s.categories : [],
+        openingHours: Array.isArray(s.openingHours) ? s.openingHours : [],
+        reviewContent: s.reviewContent ?? null,
         citations: { count: s.citations ?? null, napConsistency: s.napConsistency ?? null },
         reviews: { count: s.reviews ?? null, avgRating: s.avgRating ?? null },
         domainAuthority: s.domainAuthority ?? null,
         backlinks: s.backlinks ?? null,
+        photos: s.photos ?? null,
         localTop3: s.top3 ?? null,
         localTop10: s.top10 ?? null,
-        localRankings: [], // snapshot stores counts, not the per-keyword table
+        localRankings: Array.isArray(s.localRankings) ? s.localRankings : [],
+        competitors: Array.isArray(s.competitors) ? s.competitors : [],
         reportUrl: s.reportUrl ?? null,
+        wlReportUrl: s.wlReportUrl ?? null,
         collectedAt: s.collectedAt ?? null,
         cached: true,
       };

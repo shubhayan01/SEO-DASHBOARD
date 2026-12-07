@@ -113,35 +113,76 @@ export async function fetchBrightLocal(locationId, { gbpReportId, owner } = {}) 
     const j = await blGet(`/v4/gpw/${reportId}/results`, {}, key);
     const root = unwrap(j);
     const summary = root.summary || {};
-    const keywords = Array.isArray(root.keywords) ? root.keywords : [];
     const urls = j.urls || root.urls || {};
+    const num = (v) => (v != null && v !== '' ? round(v) : null);
+    const rating = (v) => (v != null && v !== '' ? pct1(v) : null);
 
-    const localRankings = keywords.slice(0, 12).map((k) => {
-      const raw = pickKey(k, 'client_rank', 'client-rank');
-      const rank = raw == null ? null : +raw;
-      const t10 = pickKey(k, 'top_10', 'top-10');
+    // BrightLocal returns `keywords` as an OBJECT keyed by the search term. Each
+    // term carries the client's local-pack rank (client_rank), the full top-10
+    // competitor set, and NAP citation comparisons. (Older code treated it as an
+    // array, found nothing, and fell back to sample data — hence "no rankings".)
+    const kwObj = root.keywords && typeof root.keywords === 'object' && !Array.isArray(root.keywords) ? root.keywords : {};
+    const mapCompetitor = (c) => ({
+      name: pickKey(c, 'business_name', 'business-name') || '—',
+      slot: pickKey(c, 'rank'), // A–J position in the local pack
+      isClient: Boolean(pickKey(c, 'client_business', 'client-business')),
+      domainAuthority: num(pickKey(c, 'domain_authority', 'domain-authority')),
+      backlinks: num(c.backlinks),
+      citations: num(pickKey(c, 'citations_count', 'citations-count')),
+      reviews: num(pickKey(c, 'num_reviews', 'num-reviews')),
+      rating: rating(pickKey(c, 'star_rating', 'star-rating')),
+      photos: num(pickKey(c, 'num_photos', 'num-photos')),
+      profileUrl: pickKey(c, 'profile_url', 'profile-url') || null,
+      categories: Array.isArray(c.categories) ? c.categories : [],
+    });
+    const localRankings = Object.entries(kwObj).map(([term, e]) => {
+      const raw = pickKey(e, 'client_rank', 'client-rank');
+      const rank = raw == null || raw === '' ? null : +raw;
+      const top10 = pickKey(e, 'top_10', 'top-10');
       return {
-        keyword: pickKey(k, 'keyword', 'search_term', 'term') || '—',
+        keyword: term,
         rank,
         inTop3: rank != null && rank <= 3,
-        inTop10: t10 != null ? Boolean(t10) : rank != null && rank <= 10,
+        inTop10: rank != null && rank <= 10,
+        competitors: Array.isArray(top10) ? top10.map(mapCompetitor) : [],
       };
     });
 
-    // NAP consistency: derive a % from the nap_comparison match flags if present.
+    // Aggregate the unique local-pack competitors across every keyword (drop the
+    // client's own listing), strongest first — a real "who's beating us" table.
+    const compMap = new Map();
+    for (const r of localRankings) {
+      for (const c of r.competitors) {
+        if (c.isClient) continue;
+        const cur = compMap.get(c.name);
+        if (!cur) compMap.set(c.name, { ...c, appearsFor: 1 });
+        else cur.appearsFor++;
+      }
+    }
+    const competitors = [...compMap.values()]
+      .sort((a, b) => (b.appearsFor - a.appearsFor) || ((b.reviews || 0) - (a.reviews || 0)))
+      .slice(0, 12);
+
+    // NAP consistency: only compute a % if the comparison rows carry match flags.
     let napConsistency = null;
-    const naps = keywords.flatMap((k) => pickKey(k, 'nap_comparison', 'nap-comparison') || []);
-    if (naps.length) {
-      const matches = naps.filter((n) => n && (n.match === true || n.matches === true || n.status === 'match')).length;
-      napConsistency = pct1((matches / naps.length) * 100);
+    const naps = Object.values(kwObj).flatMap((e) => pickKey(e, 'nap_comparison', 'nap-comparison') || []);
+    const flagged = naps.filter((n) => n && ('match' in n || 'matches' in n || 'status' in n));
+    if (flagged.length) {
+      const matches = flagged.filter((n) => n.match === true || n.matches === true || n.status === 'match').length;
+      napConsistency = pct1((matches / flagged.length) * 100);
     }
 
-    const num = (v) => (v != null ? round(v) : null);
     const brightlocal = {
       hasData: true,
       businessName: pickKey(summary, 'business_name', 'business-name') || null,
+      address: summary.address || null,
+      telephone: summary.telephone || null,
       website: pickKey(summary, 'website_address', 'website-address', 'website') || null,
+      profileUrl: pickKey(summary, 'profile_url', 'profile-url') || null,
       claimed: Boolean(summary.claimed),
+      categories: Array.isArray(summary.categories) ? summary.categories : [],
+      openingHours: Array.isArray(summary.opening_hours) ? summary.opening_hours : [],
+      reviewContent: pickKey(summary, 'review_content', 'review-content') || null,
       domainAuthority: num(pickKey(summary, 'domain_authority', 'domain-authority')),
       backlinks: num(summary.backlinks),
       citations: {
@@ -151,14 +192,13 @@ export async function fetchBrightLocal(locationId, { gbpReportId, owner } = {}) 
       },
       reviews: {
         count: num(pickKey(summary, 'num_reviews', 'num-reviews')),
-        avgRating: (() => {
-          const s = pickKey(summary, 'star_rating', 'star-rating');
-          return s != null ? pct1(s) : null;
-        })(),
+        avgRating: rating(pickKey(summary, 'star_rating', 'star-rating')),
       },
       photos: num(pickKey(summary, 'num_photos', 'num-photos')),
       localRankings,
+      competitors,
       reportUrl: pickKey(urls, 'report_url', 'report-url') || null,
+      wlReportUrl: pickKey(urls, 'wl_url', 'wl-url') || null,
       collectedAt: new Date().toISOString(),
     };
 

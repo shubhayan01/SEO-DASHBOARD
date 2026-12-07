@@ -589,33 +589,60 @@ function localSeoCard(d) {
   const c = b.citations || {};
   const rv = b.reviews || {};
   const ranks = b.localRankings || [];
-  // Prefer the live per-keyword table; otherwise use the snapshot's top-3 count.
+  const comps = b.competitors || [];
   const top3 = ranks.length ? ranks.filter((r) => r.inTop3).length : null;
   const localTop3 = ranks.length ? `${top3}/${ranks.length}`
     : (b.localTop3 != null ? String(b.localTop3) : '—');
   const cachedNote = b.cached && b.collectedAt
     ? `<p class="muted small" style="margin-top:10px">Cached from the last Sync · ${new Date(b.collectedAt).toLocaleDateString()}. Run <b>Sync</b> on the Portfolio to refresh.</p>`
     : '';
+  const rankPill = (r) => r == null ? '<span class="muted">—</span>'
+    : `<span class="pos ${r <= 3 ? 'up' : ''}">${r}</span>`;
+  // Business-profile summary line.
+  const biz = (b.businessName || b.address || b.telephone || (b.categories || []).length) ? `
+    <div class="bl-biz">
+      ${b.businessName ? `<div class="bl-biz-name">${esc(b.businessName)}${b.claimed ? ' <span class="up small">✓ claimed</span>' : ''}</div>` : ''}
+      <div class="muted small">
+        ${b.address ? esc(b.address) : ''}${b.telephone ? ` · ${esc(b.telephone)}` : ''}
+        ${(b.categories || []).length ? `<br>${(b.categories).map((x) => `<span class="chip">${esc(x)}</span>`).join(' ')}` : ''}
+      </div>
+    </div>` : '';
   return `
     <div class="widget mb">
       <div class="widget-head"><h3>${svg('brightlocal')} BrightLocal — Local SEO ${sourceBadge('bl')}</h3>
         ${b.reportUrl
           ? `<a class="src-badge" href="${esc(b.reportUrl)}" target="_blank" rel="noopener">Open BrightLocal report ↗</a>`
           : '<span class="src-badge">BrightLocal</span>'}</div>
+      ${biz}
       <div class="wstats">
         ${wstat('Citations', c.count == null ? '—' : fmtNum(c.count))}
         ${wstat('NAP consistency', c.napConsistency == null ? '—' : c.napConsistency + '%')}
         ${wstat('Reviews', rv.count == null ? '—' : fmtNum(rv.count))}
         ${wstat('Avg. rating', rv.avgRating == null ? '—' : rv.avgRating + '★')}
         ${wstat('Domain authority', b.domainAuthority == null ? '—' : b.domainAuthority)}
+        ${wstat('Backlinks', b.backlinks == null ? '—' : fmtNum(b.backlinks))}
+        ${wstat('Photos', b.photos == null ? '—' : fmtNum(b.photos))}
         ${wstat('Local top 3', localTop3)}
       </div>
       ${cachedNote}
-      ${ranks.length ? `<div class="table-wrap" style="margin-top:12px"><table class="tbl">
-        <thead><tr><th>Local keyword</th><th class="num">Map rank</th><th>Top 10</th></tr></thead>
+      ${ranks.length ? `<h4 class="bl-sub">Local search rankings <span class="muted small">(your Google Map-pack position)</span></h4>
+      <div class="table-wrap"><table class="tbl">
+        <thead><tr><th>Local keyword</th><th class="num">Map rank</th><th>Top 3</th><th>Top 10</th></tr></thead>
         <tbody>${ranks.map((r) => `<tr><td class="kw">${esc(r.keyword)}</td>
-          <td class="num"><span class="pos">${r.rank == null ? '—' : r.rank}</span></td>
+          <td class="num">${rankPill(r.rank)}</td>
+          <td>${r.inTop3 ? '<span class="up">✓</span>' : '—'}</td>
           <td>${r.inTop10 ? '<span class="up">✓</span>' : '—'}</td></tr>`).join('')}</tbody>
+      </table></div>` : ''}
+      ${comps.length ? `<h4 class="bl-sub">Local competitors <span class="muted small">(businesses sharing your Map pack)</span></h4>
+      <div class="table-wrap"><table class="tbl">
+        <thead><tr><th>Business</th><th class="num">Keywords</th><th class="num">Reviews</th><th class="num">Rating</th><th class="num">DA</th><th class="num">Citations</th></tr></thead>
+        <tbody>${comps.map((x) => `<tr>
+          <td class="kw">${x.profileUrl ? `<a href="${esc(x.profileUrl)}" target="_blank" rel="noopener">${esc(x.name)}</a>` : esc(x.name)}</td>
+          <td class="num">${x.appearsFor == null ? '—' : x.appearsFor}</td>
+          <td class="num">${x.reviews == null ? '—' : fmtNum(x.reviews)}</td>
+          <td class="num">${x.rating == null ? '—' : x.rating + '★'}</td>
+          <td class="num">${x.domainAuthority == null ? '—' : x.domainAuthority}</td>
+          <td class="num">${x.citations == null ? '—' : fmtNum(x.citations)}</td></tr>`).join('')}</tbody>
       </table></div>` : ''}
     </div>`;
 }
