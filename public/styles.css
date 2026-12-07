@@ -423,3 +423,26 @@ body.role-client [data-admin] { display: none !important; }
 .user-role-tag.admin { background: rgba(79,70,229,.14); color: #6366f1; }
 .linkish.danger { color: var(--red, #e0607a); }
 #users-table .linkish { margin-left: 10px; }
+
+/* ===== GSC/GA4 auto-detect bar ===== */
+.detect-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 4px 0 16px; }
+.detect-note { font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+.detect-note.ok { color: #2fa871; }
+.detect-note.warn { color: var(--red, #e0607a); }
+
+/* ===== setup help (connect-data modal) ===== */
+.setup-help { margin: 10px 0 4px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface-2); padding: 0 12px; }
+.setup-help summary { cursor: pointer; padding: 10px 2px; font-size: 13px; font-weight: 600; color: var(--brand); }
+.setup-help ol { margin: 4px 0 8px 18px; padding: 0; font-size: 12.5px; line-height: 1.6; color: var(--text-2); }
+.setup-help li { margin-bottom: 6px; }
+.setup-help code { display: inline-block; background: var(--surface); border: 1px solid var(--border); border-radius: 5px; padding: 1px 6px; font-size: 12px; user-select: all; }
+.help-steps { margin: 4px 0 4px 18px; padding: 0; font-size: 13px; line-height: 1.65; color: var(--text-2); }
+.help-steps li { margin-bottom: 8px; }
+.modal-body code { background: var(--surface); border: 1px solid var(--border); border-radius: 5px; padding: 1px 6px; font-size: 12px; user-select: all; }
+
+/* ===== live keyword rank checker ===== */
+.rank-kw { width: 100%; resize: vertical; min-height: 86px; padding: 10px 12px; border: 1px solid var(--border);
+  border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; line-height: 1.5; }
+.rank-kw:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 18%, transparent); }
+#rank-widget .form-actions { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+#rank-widget code { background: var(--surface-2); border: 1px solid var(--border); border-radius: 5px; padding: 0 5px; font-size: 12px; }

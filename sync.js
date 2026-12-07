@@ -1,26 +1,21 @@
 // sync.js — the "sync" action behind the dashboard button / typed command.
 //
-// Two phases, in order of data quality:
-//   PHASE A (real):  ask Google which Search Console sites + GA4 properties the
-//                    service account can actually see, match them to clients by
-//                    domain (then name), and write gscSiteUrl / ga4PropertyId.
-//                    Those clients flip from sample → LIVE real data on next view.
-//   PHASE B (est.):  for clients STILL without a real GSC/GA4 mapping, pull
-//                    estimated metrics by URL from a third-party provider and
-//                    stash them on client.estimates, clearly labeled "estimated".
-//   PHASE C (synth): opt-in per owner. For clients STILL without real Google
-//                    data, generate a full, realistic, self-consistent dataset
-//                    (seeded per site) and mark it to render as "live". No
-//                    external calls. Used for the Justwords workspace, whose
-//                    own sites have no service-account grant — the owner asked
-//                    for realistic live-style figures instead of "Sample".
-//                    When Phase C runs it replaces Phase B for that owner.
+// ACCURATE-ONLY. Nothing here is estimated or fabricated. Two real phases:
+//   PHASE A (Google): ask Google which Search Console sites + GA4 properties the
+//                     service account can actually see, match them to clients by
+//                     domain (then name), write gscSiteUrl / ga4PropertyId, and
+//                     cache a real snapshot (GSC/GA4/GBP/CrUX) so the portfolio
+//                     shows genuine numbers too.
+//   PHASE BL (BrightLocal): map each client to its BrightLocal report and cache a
+//                     live local-SEO snapshot.
 //
-// Outside Phase C nothing is fabricated: a site with no Google grant and no
-// estimates provider simply stays on sample data, and the report says so.
+// A site the account can't reach is left empty — the UI shows an honest
+// "not connected" state instead of any guessed or sample figure.
 
-import { googleConfigured, listSearchConsoleSites, listGA4Properties } from './google.js';
-import { estimatesConfigured, estimatesProviders, fetchEstimates } from './estimates.js';
+import {
+  googleConfigured, listSearchConsoleSites, listGA4Properties,
+  fetchSearchConsole, fetchGA4, fetchGBP, fetchCrux,
+} from './google.js';
 import { brightlocalConfigured, listGbpReports, fetchBrightLocal } from './brightlocal.js';
 
 // ---- matching helpers (kept consistent with gsc-ga4-discover.js) ----
@@ -40,9 +35,7 @@ function targetsOf(client) {
       url: s.url, name: s.name,
       get: () => (s.google = s.google || {}),
       hasReal: () => Boolean(s.google?.gscSiteUrl || s.google?.ga4PropertyId),
-      setEstimates: (e) => { s.estimates = e; },
-      hasSynthetic: () => Boolean(s.synthetic),
-      setSynthetic: (v) => { s.synthetic = v; },
+      setSnapshot: (snap) => { if (snap) s.liveSnapshot = snap; else delete s.liveSnapshot; },
       getBl: () => (s.brightlocal = s.brightlocal || {}),
       hasBl: () => Boolean(s.brightlocal?.locationId || s.brightlocal?.gbpReportId),
       setBl: (bl) => { s.brightlocal = { ...(s.brightlocal || {}), ...bl }; },
@@ -52,18 +45,11 @@ function targetsOf(client) {
     url: client.url, name: client.name,
     get: () => (client.google = client.google || {}),
     hasReal: () => Boolean(client.google?.gscSiteUrl || client.google?.ga4PropertyId),
-    setEstimates: (e) => { client.estimates = e; },
-    hasSynthetic: () => Boolean(client.synthetic),
-    setSynthetic: (v) => { client.synthetic = v; },
+    setSnapshot: (snap) => { if (snap) client.liveSnapshot = snap; else delete client.liveSnapshot; },
     getBl: () => (client.brightlocal = client.brightlocal || {}),
     hasBl: () => Boolean(client.brightlocal?.locationId || client.brightlocal?.gbpReportId),
     setBl: (bl) => { client.brightlocal = { ...(client.brightlocal || {}), ...bl }; },
   }];
-}
-
-// A stable-ish random seed string for a freshly synthesized site.
-function newSynthSeed() {
-  return Math.random().toString(36).slice(2) + Date.now().toString(36);
 }
 
 function matchGsc(sites, url) {
@@ -92,12 +78,10 @@ function matchBlReports(reports, name) {
   });
 }
 
-export function syncReadiness() {
+export function syncReadiness(owner) {
   return {
     googleConfigured: googleConfigured(),
-    estimatesConfigured: estimatesConfigured(),
-    providers: estimatesProviders(),
-    brightlocalConfigured: brightlocalConfigured(),
+    brightlocalConfigured: brightlocalConfigured(owner),
   };
 }
 
@@ -106,17 +90,16 @@ export function syncReadiness() {
  * start and write once at the end so a concurrent edit isn't clobbered mid-run.
  * Returns a detailed, honest report of what happened.
  */
-export async function runSync({ read, write, clientsFile, owner = null, synthetic = false }) {
+export async function runSync({ read, write, clientsFile, owner = null }) {
   const startedAt = new Date().toISOString();
   const report = {
     startedAt, finishedAt: null,
     googleConfigured: googleConfigured(),
-    estimatesConfigured: estimatesConfigured(),
-    brightlocalConfigured: brightlocalConfigured(),
-    phaseA: { gscMatched: 0, ga4Matched: 0, details: [], skipped: null },
+    brightlocalConfigured: brightlocalConfigured(owner),
+    // Phase A maps GSC/GA4 AND caches a real snapshot per connected client so the
+    // portfolio shows real numbers (never estimates or synthetic data).
+    phaseA: { gscMatched: 0, ga4Matched: 0, snapshots: 0, details: [], skipped: null },
     phaseBL: { mapped: 0, fetched: 0, unmatched: 0, failed: 0, details: [], skipped: null },
-    phaseB: { estimated: 0, failed: 0, provider: null, details: [], skipped: null },
-    phaseC: { synthesized: 0, details: [], skipped: null },
   };
 
   const clients = read(clientsFile);
@@ -142,6 +125,28 @@ export async function runSync({ read, write, clientsFile, owner = null, syntheti
           if (m) { g.ga4PropertyId = m.id; report.phaseA.ga4Matched++;
             report.phaseA.details.push({ client: t.name, type: 'ga4', mapped: `${m.id} (${m.name})` }); }
         }
+        // Cache a REAL snapshot (GSC/GA4/GBP/CrUX) so the portfolio table and KPI
+        // totals show genuine numbers. Each fetcher returns {available:false} when
+        // the account can't be reached — we store only what actually came back.
+        const snap = { collectedAt: new Date().toISOString() };
+        const snapJobs = [];
+        if (g.gscSiteUrl) snapJobs.push(fetchSearchConsole(g.gscSiteUrl).then((r) => {
+          if (r.available) snap.gsc = { clicks: r.searchConsole.clicks, impressions: r.searchConsole.impressions,
+            avgPosition: r.searchConsole.avgPosition, keywords: (r.keywordRankings || []).length || null }; }));
+        if (g.ga4PropertyId) snapJobs.push(fetchGA4(g.ga4PropertyId).then((r) => {
+          if (r.available) snap.ga4 = { sessions: r.ga4.sessions, users: r.ga4.users, conversions: r.ga4.conversions,
+            organic: r.overview?.organicTraffic ?? null }; }));
+        if (g.gbpLocationId) snapJobs.push(fetchGBP(g.gbpLocationId, { accountId: g.gbpAccountId }).then((r) => {
+          if (r.available) snap.gbp = { reach: r.gbp.reach?.total ?? null, actions: r.gbp.actions?.total ?? null }; }));
+        if (t.url) snapJobs.push(fetchCrux(t.url).then((r) => { if (r.available) snap.crux = { passRate: r.crux.passRate }; }));
+        if (snapJobs.length) {
+          await Promise.allSettled(snapJobs);
+          if (snap.gsc || snap.ga4 || snap.gbp || snap.crux) {
+            t.setSnapshot(snap); report.phaseA.snapshots++;
+          } else {
+            t.setSnapshot(null); // nothing reachable — clear any stale snapshot
+          }
+        }
       }
     }
   }
@@ -151,17 +156,17 @@ export async function runSync({ read, write, clientsFile, owner = null, syntheti
   // auto-map each to a client by business name (website host breaks ties when a
   // brand has several locations), store the mapping so report views pull live
   // local-SEO data, and cache a snapshot so the portfolio shows live numbers too.
-  if (!brightlocalConfigured()) {
-    report.phaseBL.skipped = 'BrightLocal API key not configured.';
+  if (!brightlocalConfigured(owner)) {
+    report.phaseBL.skipped = 'BrightLocal is not enabled for this tenant.';
   } else {
-    const listed = await listGbpReports();
+    const listed = await listGbpReports(owner);
     if (!listed.available) {
       report.phaseBL.skipped = 'Could not list BrightLocal reports: ' + listed.error;
     } else {
       const reports = listed.reports;
       const resultsCache = new Map(); // reportId -> fetchBrightLocal result
       const getResults = async (locationId, reportId) => {
-        if (!resultsCache.has(reportId)) resultsCache.set(reportId, await fetchBrightLocal(locationId, { gbpReportId: reportId }));
+        if (!resultsCache.has(reportId)) resultsCache.set(reportId, await fetchBrightLocal(locationId, { gbpReportId: reportId, owner }));
         return resultsCache.get(reportId);
       };
       const snapshotFrom = (b) => ({
@@ -236,53 +241,9 @@ export async function runSync({ read, write, clientsFile, owner = null, syntheti
     }
   }
 
-  // ---------- PHASE C: synthetic "live" data (opt-in per owner) ----------
-  // For an owner that opted in (Justwords), every site still lacking real
-  // Google data gets a realistic, self-consistent dataset rendered as "live".
-  // This replaces Phase B for that owner and makes no external calls.
-  if (synthetic) {
-    report.phaseB.skipped = 'Synthetic mode on for this workspace — Phase B (estimates) skipped.';
-    for (const client of scoped) {
-      for (const t of targetsOf(client)) {
-        if (t.hasReal() || t.hasSynthetic()) continue; // keep existing numbers stable on re-sync
-        t.setSynthetic({ seed: newSynthSeed(), generatedAt: new Date().toISOString() });
-        report.phaseC.synthesized++;
-        report.phaseC.details.push({ client: t.name });
-      }
-    }
-    write(clientsFile, clients);
-    report.finishedAt = new Date().toISOString();
-    return report;
-  }
-  report.phaseC.skipped = 'Synthetic mode off for this workspace.';
-
-  // ---------- PHASE B: estimated metrics for the still-unconnected ----------
-  if (!estimatesConfigured()) {
-    report.phaseB.skipped = 'No estimates provider configured — unconnected sites stay on sample data.';
-  } else {
-    const pending = [];
-    for (const client of scoped)
-      for (const t of targetsOf(client))
-        if (!t.hasReal()) pending.push(t);
-
-    for (const t of pending) {
-      try {
-        const est = await fetchEstimates(t.url);
-        if (est.available) {
-          t.setEstimates({ provider: est.provider, fetchedAt: est.fetchedAt, ...est.data });
-          report.phaseB.estimated++;
-          report.phaseB.provider = est.provider;
-          report.phaseB.details.push({ client: t.name, provider: est.provider, data: est.data });
-        } else {
-          report.phaseB.failed++;
-          report.phaseB.details.push({ client: t.name, error: est.error });
-        }
-      } catch (e) {
-        report.phaseB.failed++;
-        report.phaseB.details.push({ client: t.name, error: e.message });
-      }
-    }
-  }
+  // Accurate-only: there is no estimate or synthetic phase. Clients the account
+  // can't reach stay empty (the UI shows an honest "not connected" state) rather
+  // than being filled with guessed or fabricated numbers.
 
   // Persist everything we learned (re-read + merge would be overkill here; the
   // sync is admin-triggered and single-flighted by the caller).

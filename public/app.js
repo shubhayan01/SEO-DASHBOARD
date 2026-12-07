@@ -7,6 +7,7 @@ const state = {
   email: localStorage.getItem('jw_email') || null,
   role: localStorage.getItem('jw_role') || null,
   clientId: localStorage.getItem('jw_client') || null,
+  owner: localStorage.getItem('jw_owner') || null,
   portfolio: null,
   currentClientId: null,
   currentSiteId: null,
@@ -101,37 +102,46 @@ $('#login-form').addEventListener('submit', async (e) => {
       body: JSON.stringify({ email: $('#login-email').value, password: $('#login-password').value }),
     });
     state.token = data.token; state.email = data.email;
-    state.role = data.role; state.clientId = data.clientId;
+    state.role = data.role; state.clientId = data.clientId; state.owner = data.owner;
     localStorage.setItem('jw_token', data.token);
     localStorage.setItem('jw_email', data.email);
     localStorage.setItem('jw_role', data.role || '');
     localStorage.setItem('jw_client', data.clientId || '');
+    localStorage.setItem('jw_owner', data.owner || '');
     enterApp();
   } catch (e2) { err.textContent = e2.message; }
 });
 $('#logout-btn').addEventListener('click', logout);
 function logout() {
-  state.token = null; state.role = null; state.clientId = null;
-  ['jw_token', 'jw_email', 'jw_role', 'jw_client'].forEach((k) => localStorage.removeItem(k));
+  state.token = null; state.role = null; state.clientId = null; state.owner = null;
+  ['jw_token', 'jw_email', 'jw_role', 'jw_client', 'jw_owner'].forEach((k) => localStorage.removeItem(k));
   document.body.classList.remove('role-client', 'role-admin');
   $('#app-view').classList.add('hidden');
   $('#login-view').classList.remove('hidden');
 }
 async function enterApp() {
   $('#login-view').classList.add('hidden');
-  $('#app-view').classList.remove('hidden');
   $('#user-email').textContent = state.email || '';
   $('#user-avatar').textContent = (state.email || 'JW').slice(0, 2).toUpperCase();
   // Confirm role/scope from the server so a stale token can't over-grant.
   try {
     const me = await api('/api/me');
-    state.role = me.role; state.clientId = me.clientId; state.email = me.email;
+    state.role = me.role; state.clientId = me.clientId; state.email = me.email; state.owner = me.owner;
     localStorage.setItem('jw_role', me.role || '');
     localStorage.setItem('jw_client', me.clientId || '');
+    localStorage.setItem('jw_owner', me.owner || '');
   } catch { return; }
   document.body.classList.toggle('role-client', !isAdmin());
   document.body.classList.toggle('role-admin', isAdmin());
+  document.body.classList.toggle('owner-agency', isAdmin() && state.owner === 'agency');
   $('#user-role').textContent = isAdmin() ? 'Agency admin' : 'Client';
+  openWorkspace();
+}
+
+// Enter the dashboard. Google and BrightLocal data are shown together as
+// report tabs — no up-front "which report?" chooser.
+function openWorkspace() {
+  $('#app-view').classList.remove('hidden');
   if (isAdmin()) {
     navigate('portfolio');
     loadPortfolio();
@@ -163,14 +173,12 @@ async function loadPortfolio() {
   try {
     state.portfolio = await api('/api/portfolio');
     const status = $('#google-status');
-    // Live if the Google account is connected, or if a sync has put live data
-    // (real mapping or synthetic "live") onto any client in view.
-    const anyLive = (state.portfolio.clients || []).some(
-      (c) => c.synthetic || c.connected?.gsc || c.connected?.ga4 || c.connected?.gbp || c.connected?.bl
-    );
-    if (state.portfolio.googleConfigured) { status.className = 'pill pill-live'; status.textContent = 'Google account connected'; }
-    else if (anyLive) { status.className = 'pill pill-live'; status.textContent = 'Live data'; }
-    else { status.className = 'pill pill-mock'; status.textContent = 'Sample data · connect Google to go live'; }
+    // Honest status: how many clients actually have real data cached from Sync.
+    const withData = (state.portfolio.clients || []).filter((c) => c.syncedAt).length;
+    const total = (state.portfolio.clients || []).length;
+    if (withData) { status.className = 'pill pill-live'; status.textContent = `Live data · ${withData}/${total} client${total === 1 ? '' : 's'} synced`; }
+    else if (state.portfolio.googleConfigured) { status.className = 'pill pill-mock'; status.textContent = 'Connected — run Sync to pull live data'; }
+    else { status.className = 'pill pill-mock'; status.textContent = 'No live data · connect Google & Sync'; }
     renderPortfolioKpis();
     renderPortfolioTable();
   } catch (e) { console.error(e); }
@@ -180,11 +188,11 @@ function renderPortfolioKpis() {
   const t = state.portfolio.totals;
   $('#portfolio-kpis').innerHTML = [
     kpiCard('Clients tracked', String(t.clients)),
-    kpiCard('Organic traffic', fmtNum(t.organicTraffic), 'visits / mo'),
-    kpiCard('Search clicks', fmtNum(t.clicks), 'last 30 days'),
+    kpiCard('Organic traffic', fmtNum(t.organicTraffic), 'GA4 · visits / mo'),
+    kpiCard('Search clicks', fmtNum(t.clicks), 'Search Console · 30d'),
     kpiCard('Local reach', fmtNum(t.gbpReach), 'Business Profile'),
-    kpiCard('Conversions', fmtNum(t.conversions), 'last 30 days'),
-    kpiCard('Avg. rating', t.avgRating.toFixed(2) + ' ★', `${fmtNum(t.reviews)} reviews`),
+    kpiCard('Conversions', fmtNum(t.conversions), 'GA4 · last 30d'),
+    kpiCard('Avg. rating', t.avgRating != null ? t.avgRating.toFixed(2) + ' ★' : '—', `${fmtNum(t.reviews)} reviews`),
   ].join('');
 }
 function kpiCard(label, value, foot) {
@@ -200,15 +208,19 @@ function renderPortfolioTable() {
   if (filter) rows = rows.filter((r) => (r.name + ' ' + r.url).toLowerCase().includes(filter));
   rows.sort((a, b) => sortKey === 'name'
     ? a.name.localeCompare(b.name)
-    : (b.metrics[sortKey] || 0) - (a.metrics[sortKey] || 0));
+    : (b.metrics[sortKey] ?? -1) - (a.metrics[sortKey] ?? -1));
 
   if (!rows.length) {
     $('#portfolio-table').innerHTML = `<div class="empty">No clients yet. Click <b>Add client</b> to register your first website.</div>`;
     return;
   }
+  // Real value or an em-dash — never a fabricated number.
+  const cell = (v, suffix = '') => (v == null ? '<span class="muted">—</span>' : fmtNum(v) + suffix);
   const body = rows.map((r) => {
     const m = r.metrics;
-    const dc = r.metrics.trafficChange;
+    const cwv = m.cwvPass == null ? '<span class="muted">—</span>'
+      : `<span class="pos" style="color:${scoreColor(m.cwvPass)}">${Math.round(m.cwvPass)}%</span>`;
+    const rating = m.gbpRating == null ? '<span class="muted">—</span>' : m.gbpRating.toFixed(1) + ' ★';
     return `<tr class="row-link" data-client="${r.id}">
       <td>
         <div class="client-cell">
@@ -216,13 +228,13 @@ function renderPortfolioTable() {
           <div><div class="client-name">${esc(r.name)}${r.sites ? ` <span class="group-tag">${r.sites} sites</span>` : ''}</div><div class="client-url">${r.sites ? esc(hostOf(r.url)) + ' +' + (r.sites - 1) + ' more' : esc(hostOf(r.url))}</div></div>
         </div>
       </td>
-      <td class="num">${fmtNum(m.organicTraffic)} <span class="delta ${dc >= 0 ? 'up' : 'down'}">${dc >= 0 ? '▲' : '▼'}${Math.abs(dc)}%</span></td>
-      <td class="num">${sparkline(r.spark)}</td>
-      <td class="num">${fmtNum(m.clicks)}</td>
-      <td class="num">${fmtNum(m.gbpReach)}</td>
-      <td class="num">${m.gbpRating.toFixed(1)} ★</td>
-      <td class="num">${fmtNum(m.conversions)}</td>
-      <td class="num"><span class="pos" style="color:${scoreColor(m.cwvPass)}">${Math.round(m.cwvPass)}%</span></td>
+      <td class="num">${cell(m.organicTraffic)}</td>
+      <td class="num">${cell(m.clicks)}</td>
+      <td class="num">${m.avgPosition == null ? '<span class="muted">—</span>' : `<span class="pos">${m.avgPosition}</span>`}</td>
+      <td class="num">${cell(m.gbpReach)}</td>
+      <td class="num">${rating}</td>
+      <td class="num">${cell(m.conversions)}</td>
+      <td class="num">${cwv}</td>
       <td><span class="conn-dots">
         <span class="conn-dot ${r.connected.gsc ? 'on' : ''}" title="Search Console"></span>
         <span class="conn-dot ${r.connected.ga4 ? 'on' : ''}" title="Analytics"></span>
@@ -234,9 +246,9 @@ function renderPortfolioTable() {
 
   $('#portfolio-table').innerHTML = `<table class="tbl">
     <thead><tr>
-      <th>Client</th><th class="num">Organic / mo</th><th class="num">Trend</th>
-      <th class="num">Clicks</th><th class="num">Local reach</th><th class="num">Rating</th>
-      <th class="num">Conv.</th><th class="num">CWV</th><th>Google</th>
+      <th>Client</th><th class="num">Organic / mo</th><th class="num">Clicks</th>
+      <th class="num">Avg pos</th><th class="num">Local reach</th><th class="num">Rating</th>
+      <th class="num">Conv.</th><th class="num">CWV</th><th>Connected</th>
     </tr></thead><tbody>${body}</tbody></table>`;
 }
 $('#client-filter')?.addEventListener('input', renderPortfolioTable);
@@ -259,7 +271,7 @@ async function runSync() {
   if (btn) { btn.disabled = true; btn.textContent = 'Syncing…'; }
   const status = $('#google-status');
   const prevStatus = status ? { cls: status.className, txt: status.textContent } : null;
-  if (status) { status.className = 'pill pill-est'; status.textContent = 'Syncing — reading Google & estimating…'; }
+  if (status) { status.className = 'pill pill-est'; status.textContent = 'Syncing — reading Google & BrightLocal…'; }
   try {
     const { result } = await api('/api/sync', { method: 'POST' });
     await loadPortfolio();
@@ -275,15 +287,12 @@ async function runSync() {
 
 function showSyncSummary(r) {
   if (!r) return;
-  const a = r.phaseA || {}, bl = r.phaseBL || {}, b = r.phaseB || {}, c = r.phaseC || {};
+  const a = r.phaseA || {}, bl = r.phaseBL || {};
   const lines = [];
-  lines.push(`Connected to real Google data: ${a.gscMatched || 0} Search Console, ${a.ga4Matched || 0} GA4.`);
-  if (a.skipped) lines.push('• Real data: ' + a.skipped);
-  if (bl.mapped) lines.push(`Pulled live BrightLocal data for ${bl.fetched || bl.mapped} client(s)${bl.unmatched ? ` (${bl.unmatched} without a report)` : ''}.`);
+  lines.push(`Google: ${a.gscMatched || 0} Search Console + ${a.ga4Matched || 0} GA4 mapped, ${a.snapshots || 0} client(s) with real data cached.`);
+  if (a.skipped) lines.push('• ' + a.skipped);
+  if (bl.fetched || bl.mapped) lines.push(`BrightLocal: live data for ${bl.fetched || bl.mapped} client(s)${bl.unmatched ? ` (${bl.unmatched} without a report)` : ''}.`);
   else if (bl.skipped) lines.push('• BrightLocal: ' + bl.skipped);
-  if (c.synthesized) lines.push(`Generated live-style data for ${c.synthesized} site(s) with no Google grant.`);
-  if (b.estimated) lines.push(`Estimated (by URL) for ${b.estimated} more site(s)${b.provider ? ' via ' + b.provider : ''}.`);
-  if (b.failed) lines.push(`• ${b.failed} site(s) had no estimate available.`);
   showSyncNote('Sync complete — ' + lines.join(' '));
 }
 
@@ -406,16 +415,27 @@ async function openReport(id, siteId = null) {
 
 function sourceBadge(key) {
   const src = state.currentData?.sources?.[key];
-  const cls = src === 'live' ? 'pill-live' : src === 'estimated' ? 'pill-est' : 'pill-mock';
-  const label = src === 'live' ? 'Live' : src === 'estimated' ? 'Estimated' : 'Sample';
-  return `<span class="pill ${cls}" style="font-size:11px">${label}</span>`;
+  if (src === 'live') return `<span class="pill pill-live" style="font-size:11px">Live</span>`;
+  return `<span class="pill pill-mock" style="font-size:11px">Not connected</span>`;
 }
-// Connector-row status text for a resolved source.
-const srcLabel = (src) => src === 'live' ? 'Live' : src === 'estimated' ? 'Estimated' : 'Sample data';
+// Connector-row status text for a resolved source. Accurate-only: live or nothing.
+const srcLabel = (src) => (src === 'live' ? 'Live' : 'Not connected');
+const isLive = (key) => state.currentData?.sources?.[key] === 'live';
+
+// Honest placeholder shown when a section has no live data (never mock numbers).
+function noLive(service) {
+  return `<div class="widget"><div class="empty">
+    <span class="conn-ic" style="margin:0 auto 10px">${svg('plug', 'ic')}</span>
+    <p><b>${esc(service)}</b> isn't connected for this client — no live data to show.</p>
+    <p class="small">${isAdmin() ? 'Add the property in Connect data, then run Sync to pull real figures.' : 'Ask your agency to connect this data source.'}</p>
+    ${isAdmin() ? `<button class="btn btn-sm" data-connect style="margin-top:12px">${svg('plug')} Connect data</button>` : ''}
+  </div></div>`;
+}
 
 // Every report section, in scroll order. [key, nav label, icon].
 const REPORT_SECTIONS = [
   ['overview', 'Overview', 'overview'],
+  ['localseo', 'BrightLocal', 'brightlocal'],
   ['search', 'Search Console Data', 'search'],
   ['traffic', 'Traffic', 'traffic'],
   ['business', 'GMB data', 'business'],
@@ -425,6 +445,7 @@ const REPORT_SECTIONS = [
 function sectionBody(key, d) {
   switch (key) {
     case 'overview': return tabOverview(d);
+    case 'localseo': return tabLocalSeo(d);
     case 'search': return tabSearch(d);
     case 'traffic': return tabTraffic(d);
     case 'business': return tabBusiness(d);
@@ -437,8 +458,8 @@ function sectionBody(key, d) {
 function renderReport() {
   const c = state.currentClient, d = state.currentData, g = state.currentGroup;
   const title = g ? g.name : c.name;
-  const overallCls = d.live ? 'pill-live' : d.hasEstimates ? 'pill-est' : 'pill-mock';
-  const overallLabel = d.live ? 'Live data' : d.hasEstimates ? 'Estimated data' : 'Sample data';
+  const overallCls = d.live ? 'pill-live' : 'pill-mock';
+  const overallLabel = d.live ? 'Live data' : 'No live data connected';
   const rangeOptions = Object.entries(RANGE_LABEL)
     .map(([k, label]) => `<option value="${k}" ${k === state.currentRange ? 'selected' : ''}>${label}</option>`).join('');
   // For a grouped profile, a pill row lets you switch between the bundled sites;
@@ -506,79 +527,78 @@ $('#report-body').addEventListener('click', (e) => {
     document.getElementById(snav.dataset.scroll)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     return;
   }
-  if (e.target.closest('#connect-google-btn')) return openGoogleModal();
+  if (e.target.closest('#connect-google-btn') || e.target.closest('[data-connect]')) return openGoogleModal();
+  if (e.target.closest('#rank-run')) return runRankCheck();
+  if (e.target.closest('#rank-save')) return saveKeywords();
 });
-// date filter + connector switches
+// date filter
 $('#report-body').addEventListener('change', async (e) => {
   const dr = e.target.closest('#date-range');
   if (dr) {
     state.currentRange = dr.value;
     localStorage.setItem('jw_range', dr.value);
     renderReport();
-    return;
   }
-  const sw = e.target.closest('[data-connector]');
-  if (!sw) return;
-  const key = sw.dataset.connector;
-  try {
-    await api('/api/clients/' + state.currentClientId + '/connectors', {
-      method: 'PUT', body: JSON.stringify({ [key]: sw.checked }),
-    });
-    const { client, data } = await api('/api/dashboard/' + state.currentClientId);
-    state.currentClient = client; state.currentData = data;
-    renderReport();
-  } catch (err) { alert(err.message); }
 });
 
 // ---------- tab: Overview ----------
 function tabOverview(d) {
-  const o = d.overview;
-  const kpis = [
-    kpiDelta('Organic traffic', o.organicTraffic),
-    kpiDelta('Keywords', o.keywords),
-    kpiDelta('Local reach', { value: d.gbp.reach.total, changePct: d.gbp.reach.changePct, unit: 'GBP views' }),
-    kpiDelta('Search clicks', { value: d.searchConsole.clicks, changePct: 0, unit: 'last 30d' }),
-    kpiDelta('Conversions', { value: d.ga4.conversions, changePct: 0, unit: 'GA4' }),
-    kpiDelta('CWV pass rate', { value: Math.round(d.crux.passRate || 0), changePct: 0, unit: '%', suffix: '%' }),
-    kpiDelta('Avg. position', o.avgPosition),
-  ].join('');
+  // Accurate-only: only KPIs whose source came back live are shown (no mock
+  // charts, no fabricated deltas). The detailed charts live in each live tab.
+  const cards = [];
+  if (isLive('ga4')) {
+    cards.push(kpiCard('Organic traffic', fmtNum(d.overview.organicTraffic.value), 'GA4 · visits / mo'));
+    cards.push(kpiCard('Conversions', fmtNum(d.ga4.conversions), 'GA4 · last 30d'));
+  }
+  if (isLive('gsc')) {
+    cards.push(kpiCard('Search clicks', fmtNum(d.searchConsole.clicks), 'Search Console · 30d'));
+    cards.push(kpiCard('Avg. position', String(d.searchConsole.avgPosition ?? d.overview.avgPosition.value), 'Search Console'));
+  }
+  if (isLive('gbp')) cards.push(kpiCard('Local reach', fmtNum(d.gbp.reach.total), 'Business Profile'));
+  if (isLive('crux')) cards.push(kpiCard('CWV pass rate', Math.round(d.crux.passRate || 0) + '%', 'Core Web Vitals'));
+  if (isLive('bl') && d.brightlocal?.reviews) {
+    const rv = d.brightlocal.reviews;
+    cards.push(kpiCard('Avg. rating', (rv.avgRating ?? '—') + ' ★', fmtNum(rv.count) + ' reviews'));
+  }
 
-  const last = d.trafficTrend[d.trafficTrend.length - 1];
-  const sources = [
-    { label: 'Organic', value: last.organic, color: '#5b8def' },
-    { label: 'Direct', value: last.direct, color: '#41c789' },
-    { label: 'Referral', value: last.referral, color: '#e0a53d' },
-    { label: 'Social', value: last.social, color: '#8a6bf0' },
-  ];
-  const tt = sliceMonthly(d.trafficTrend.map((x) => x.organic), d.trafficTrend.map((x) => x.month));
+  const banner = d.live ? '' : `<div class="widget mb"><div class="empty">
+    <span class="conn-ic" style="margin:0 auto 10px">${svg('plug', 'ic')}</span>
+    <p><b>No live data connected for this client yet.</b></p>
+    <p class="small">${isAdmin()
+      ? 'Use Connect data to add Search Console / GA4 / Business Profile / BrightLocal, then run Sync to pull real figures.'
+      : "Ask your agency to connect this client's data sources."}</p>
+    ${isAdmin() ? `<button class="btn btn-sm" data-connect style="margin-top:12px">${svg('plug')} Connect data</button>` : ''}
+  </div></div>`;
+
   return `
-    <div class="kpi-strip">${kpis}</div>
-    <div class="grid col-2-1 mb">
-      <div class="widget">
-        <div class="widget-head"><h3>Organic traffic</h3><span class="src-badge">${esc(rangeLabel())}</span></div>
-        ${areaChart(tt.series, { labels: tt.labels, color: '#5b8def' })}
-      </div>
-      <div class="widget">
-        <div class="widget-head"><h3>Traffic sources</h3></div>
-        ${donut(sources)}
-      </div>
-    </div>
-    ${localSeoCard(d)}
-    ${connectorsPanel(d)}
+    ${banner}
+    ${cards.length ? `<div class="kpi-strip">${cards.join('')}</div>` : ''}
   `;
+}
+
+// ---------- tab: Local SEO (BrightLocal) ----------
+// Shows live or last-cached BrightLocal data; honest "not connected" otherwise.
+function tabLocalSeo(d) {
+  if (!isLive('bl')) return noLive('BrightLocal (Local SEO)');
+  return localSeoCard(d);
 }
 
 // ---------- Local SEO (BrightLocal) card ----------
 function localSeoCard(d) {
-  if (!d.connectors.brightlocal) return '';
   const b = d.brightlocal || {};
   const c = b.citations || {};
   const rv = b.reviews || {};
   const ranks = b.localRankings || [];
-  const top3 = ranks.filter((r) => r.inTop3).length;
+  // Prefer the live per-keyword table; otherwise use the snapshot's top-3 count.
+  const top3 = ranks.length ? ranks.filter((r) => r.inTop3).length : null;
+  const localTop3 = ranks.length ? `${top3}/${ranks.length}`
+    : (b.localTop3 != null ? String(b.localTop3) : '—');
+  const cachedNote = b.cached && b.collectedAt
+    ? `<p class="muted small" style="margin-top:10px">Cached from the last Sync · ${new Date(b.collectedAt).toLocaleDateString()}. Run <b>Sync</b> on the Portfolio to refresh.</p>`
+    : '';
   return `
     <div class="widget mb">
-      <div class="widget-head"><h3>${svg('brightlocal')} Local SEO ${sourceBadge('bl')}</h3>
+      <div class="widget-head"><h3>${svg('brightlocal')} BrightLocal — Local SEO ${sourceBadge('bl')}</h3>
         ${b.reportUrl
           ? `<a class="src-badge" href="${esc(b.reportUrl)}" target="_blank" rel="noopener">Open BrightLocal report ↗</a>`
           : '<span class="src-badge">BrightLocal</span>'}</div>
@@ -588,8 +608,9 @@ function localSeoCard(d) {
         ${wstat('Reviews', rv.count == null ? '—' : fmtNum(rv.count))}
         ${wstat('Avg. rating', rv.avgRating == null ? '—' : rv.avgRating + '★')}
         ${wstat('Domain authority', b.domainAuthority == null ? '—' : b.domainAuthority)}
-        ${wstat('Local top 3', ranks.length ? `${top3}/${ranks.length}` : '—')}
+        ${wstat('Local top 3', localTop3)}
       </div>
+      ${cachedNote}
       ${ranks.length ? `<div class="table-wrap" style="margin-top:12px"><table class="tbl">
         <thead><tr><th>Local keyword</th><th class="num">Map rank</th><th>Top 10</th></tr></thead>
         <tbody>${ranks.map((r) => `<tr><td class="kw">${esc(r.keyword)}</td>
@@ -599,42 +620,120 @@ function localSeoCard(d) {
     </div>`;
 }
 
-function connectorsPanel(d) {
-  const cn = d.connectors;
-  // Clients see the source state read-only; only the agency admin can toggle sources.
-  const control = (key) => isAdmin()
-    ? `<label class="switch"><input type="checkbox" data-connector="${key}" ${cn[key] ? 'checked' : ''}><span class="track"></span><span class="knob"></span></label>`
-    : `<span class="user-role-tag ${cn[key] ? 'admin' : ''}">${cn[key] ? 'On' : 'Off'}</span>`;
-  const item = (key, name, iconName, sub) => `
-    <div class="conn-card">
-      <span class="conn-ic">${svg(iconName, 'ic')}</span>
-      <div class="conn-info"><div class="conn-title">${esc(name)}</div><div class="conn-state">${esc(sub)}</div></div>
-      ${control(key)}
-    </div>`;
-  return `<div class="widget">
-    <div class="widget-head"><h3>Data connectors</h3><span class="muted small">${isAdmin() ? 'Toggle a source to include or hide it across this report.' : 'Which data sources are feeding this report.'}</span></div>
-    <div class="conn-grid">
-      ${item('googleSearchConsole', 'Search Console', 'search', srcLabel(d.sources.gsc))}
-      ${item('googleAnalytics', 'Google Analytics 4', 'traffic', srcLabel(d.sources.ga4))}
-      ${item('googleBusinessProfile', 'GMB (Business Profile)', 'business', srcLabel(d.sources.gbp))}
-      ${item('pageSpeed', 'PageSpeed / CrUX', 'gauge', srcLabel(d.sources.crux))}
-      ${item('ahrefs', 'Ahrefs (backlinks)', 'link', cn.ahrefs ? 'Enabled' : 'Off')}
-      ${item('semrush', 'SEMrush (competitors)', 'traffic', cn.semrush ? 'Enabled' : 'Off')}
-      ${item('brightlocal', 'BrightLocal (local SEO)', 'brightlocal', srcLabel(d.sources.bl))}
-      ${item('meta', 'Meta (Facebook / Instagram)', 'meta', cn.meta ? 'Enabled' : 'Off')}
-      ${item('moz', 'Moz (domain authority)', 'moz', cn.moz ? 'Enabled' : 'Off')}
-      ${item('googleads', 'Google Ads (paid search)', 'googleads', cn.googleads ? 'Enabled' : 'Off')}
+// ---------- Live keyword rank checker (real Google scrape) ----------
+function rankWidget(d) {
+  if (!isAdmin()) return ''; // scraping is an agency action, not shown to clients
+  const saved = Array.isArray(state.currentClient?.keywords) ? state.currentClient.keywords : [];
+  const snap = state.currentClient?.rankSnapshot || null;
+  // Prefill order: the client's SAVED keywords, then live Search Console queries.
+  // If neither exists, auto-fetch from the website after render.
+  const gscPrefill = isLive('gsc') ? (d.topQueries || []).slice(0, 8).map((q) => q.query).join('\n') : '';
+  const prefill = saved.length ? saved.join('\n') : gscPrefill;
+  if (!prefill) setTimeout(() => autoFillKeywords(), 0);
+  const srcNote = saved.length ? `Showing your ${saved.length} saved keyword${saved.length === 1 ? '' : 's'}.`
+    : gscPrefill ? 'Prefilled from your Search Console queries — edit, then Save keywords.'
+    : 'Reading keywords from the website…';
+  return `<div class="widget mb" id="rank-widget">
+    <div class="widget-head"><h3>${svg('search')} Keyword rankings</h3><span class="src-badge">Live Google check</span></div>
+    <p class="muted small">One keyword per line (up to 20). <b>Save keywords</b> to keep this list for the client — it loads automatically every time you open the report, and its latest rankings are shown below. <b>Check rankings</b> re-scrapes Google now. For reliable results set a SERP API key (<code>SERPER_API_KEY</code>).</p>
+    <textarea id="rank-kw" class="rank-kw" rows="4" placeholder="plumber minneapolis&#10;emergency plumber mn">${esc(prefill)}</textarea>
+    <div class="form-actions">
+      <button class="btn btn-primary btn-sm" id="rank-run">Check rankings now</button>
+      <button class="btn btn-ghost btn-sm" id="rank-save">Save keywords</button>
+      <span class="muted small" id="rank-kw-src">${srcNote}</span>
     </div>
+    <div id="rank-results">${snap && Array.isArray(snap.results) && snap.results.length ? rankResultsHtml(snap, true) : ''}</div>
   </div>`;
+}
+
+// Render a rank-results table from a result set (live run or cached snapshot).
+function rankResultsHtml(r, cached = false) {
+  if (!r.results || !r.results.length) return `<p class="muted small">${esc(r.note || 'No results.')}</p>`;
+  const srcLabel = r.keywordSource === 'website' ? 'keywords auto-fetched from the website'
+    : r.keywordSource === 'search-console' ? 'keywords from Search Console'
+    : r.keywordSource === 'saved' ? 'your saved keywords'
+    : r.keywordSource === 'provided' ? 'your keywords' : '';
+  const rows = r.results.map((x) => `<tr>
+    <td class="kw">${esc(x.keyword)}</td>
+    <td class="num">${x.position != null ? `<span class="pos">${x.position}</span>` : '<span class="muted">Not in top 100</span>'}</td>
+    <td class="kw">${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(hostOf(x.url))}</a>`
+      : (x.error ? `<span class="down">${esc(x.error)}</span>` : '<span class="muted">—</span>')}</td></tr>`).join('');
+  const when = cached && r.checkedAt ? ` · last checked ${new Date(r.checkedAt).toLocaleString()}` : '';
+  return `<div class="table-wrap" style="margin-top:12px"><table class="tbl">
+      <thead><tr><th>Keyword</th><th class="num">Google rank</th><th>Ranking URL</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>
+    <p class="muted small" style="margin-top:8px">Provider: <b>${esc(r.provider || '—')}</b>${srcLabel ? ` · ${esc(srcLabel)}` : ''}${when}${r.note ? ` · ${esc(r.note)}` : ''}</p>`;
+}
+// Save the current textarea keywords to the client so they persist across opens.
+async function saveKeywords() {
+  const ta = $('#rank-kw'), src = $('#rank-kw-src'), btn = $('#rank-save');
+  if (!ta || !state.currentClientId) return;
+  const keywords = ta.value.split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 20);
+  btn.disabled = true; const prev = btn.textContent; btn.textContent = 'Saving…';
+  try {
+    const r = await api('/api/clients/' + state.currentClientId + '/keywords', {
+      method: 'PUT', body: JSON.stringify({ keywords }),
+    });
+    if (state.currentClient) state.currentClient.keywords = r.keywords || keywords;
+    if (src) src.textContent = `Saved ${(r.keywords || keywords).length} keyword${(r.keywords || keywords).length === 1 ? '' : 's'} — they'll load automatically next time.`;
+  } catch (e) { if (src) src.textContent = 'Could not save: ' + e.message; }
+  finally { btn.disabled = false; btn.textContent = prev; }
+}
+// Auto-fetch keywords for the current client from the website (or GSC) and fill
+// the textarea, so the user never has to think up keywords themselves.
+async function autoFillKeywords() {
+  const ta = $('#rank-kw'), src = $('#rank-kw-src');
+  if (!ta || !state.currentClientId) return;
+  try {
+    const r = await api('/api/rankings/' + state.currentClientId + '/keywords');
+    if (r.keywords && r.keywords.length) {
+      if (!ta.value.trim()) ta.value = r.keywords.join('\n');
+      if (src) src.textContent = r.source === 'website'
+        ? 'Auto-fetched from the website — edit as needed, then Check rankings.'
+        : 'Auto-fetched from Search Console — edit as needed.';
+    } else if (src) {
+      src.textContent = (r.error ? 'Could not read the website (' + r.error + '). ' : '') + 'Type a few keywords to check.';
+    }
+  } catch (e) { if (src) src.textContent = 'Type a few keywords to check.'; }
+  ta.placeholder = 'plumber minneapolis\nemergency plumber mn';
+}
+async function runRankCheck() {
+  const ta = $('#rank-kw'), out = $('#rank-results'), btn = $('#rank-run');
+  // Empty box is fine — the server falls back to the client's saved keywords,
+  // then Search Console / the website. We send whatever is typed (possibly none).
+  const keywords = (ta?.value || '').split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 20);
+  btn.disabled = true; const prev = btn.textContent; btn.textContent = 'Checking…';
+  out.innerHTML = '<div class="loading-wrap"><div class="spinner"></div><p>Checking live Google rankings…</p></div>';
+  try {
+    const r = await api('/api/rankings/' + state.currentClientId, { method: 'POST', body: JSON.stringify({ keywords }) });
+    // Reflect the keywords actually used (e.g. saved or auto-fetched).
+    if (ta && Array.isArray(r.keywords) && r.keywords.length && !ta.value.trim()) ta.value = r.keywords.join('\n');
+    // Cache on the client so re-opening the report shows these results instantly.
+    if (state.currentClient) {
+      state.currentClient.rankSnapshot = {
+        results: r.results, provider: r.provider, keywords: r.keywords,
+        keywordSource: r.keywordSource, note: r.note || null, checkedAt: new Date().toISOString(),
+      };
+    }
+    out.innerHTML = rankResultsHtml(r, false);
+  } catch (e) {
+    out.innerHTML = `<p class="down small">Rank check failed: ${esc(e.message)}</p>`;
+  } finally { btn.disabled = false; btn.textContent = prev; }
 }
 
 // ---------- tab: Search (GSC) ----------
 function tabSearch(d) {
-  if (!d.connectors.googleSearchConsole) return gatedTab('Search Console', 'googleSearchConsole');
+  // The live rank checker auto-fetches keywords from the website (or Search
+  // Console) and scrapes real Google positions — so it's useful for EVERY client,
+  // connected to GSC or not. Always show it first, then the GSC widgets or an
+  // honest gated/not-connected message below it.
+  if (!d.connectors.googleSearchConsole) return rankWidget(d) + gatedTab('Search Console', 'googleSearchConsole');
+  if (!isLive('gsc')) return rankWidget(d) + noLive('Search Console');
   const s = d.searchConsole;
   const kd = d.keywordDistribution;
   const cs = sliceDaily(s.clicksSeries, s.labels);
   return `
+    ${rankWidget(d)}
     <div class="widget mb">
       <div class="widget-head"><h3>${svg('search')} Search Console ${sourceBadge('gsc')}</h3><span class="src-badge">${esc(rangeLabel())}</span></div>
       <div class="wstats">
@@ -688,6 +787,7 @@ function tabSearch(d) {
 // ---------- tab: Traffic (GA4) ----------
 function tabTraffic(d) {
   if (!d.connectors.googleAnalytics) return gatedTab('Google Analytics', 'googleAnalytics');
+  if (!isLive('ga4')) return noLive('Google Analytics 4');
   const g = d.ga4;
   const ss = sliceDaily(g.sessionsSeries);
   return `
@@ -721,6 +821,7 @@ function tabTraffic(d) {
 // ---------- tab: Business Profile (GBP) ----------
 function tabBusiness(d) {
   if (!d.connectors.googleBusinessProfile) return gatedTab('GMB data', 'googleBusinessProfile');
+  if (!isLive('gbp')) return noLive('Google Business Profile');
   const b = d.gbp;
   const rv = b.reviews;
   const vs = sliceDaily(b.viewsSeries, b.viewsLabels || []);
@@ -790,6 +891,7 @@ function tabBusiness(d) {
 
 // ---------- tab: Performance (CrUX + Lighthouse) ----------
 function tabPerformance(d) {
+  if (!isLive('crux')) return noLive('Core Web Vitals (PageSpeed/CrUX)');
   const cx = d.crux;
   const m = cx.metrics;
   const lh = sliceMonthly(cx.lcpHistory || [], cx.lcpLabels || []);
@@ -827,7 +929,25 @@ function tabPerformance(d) {
 }
 
 // ---------- tab: Off-page (Ahrefs / SEMrush) ----------
+// Accurate-only: backlinks & competitor data have NO real provider wired into
+// this app, so rather than show invented numbers we say so plainly. BrightLocal
+// does give a real Domain Authority where available — surface just that.
 function tabOffpage(d) {
+  const da = isLive('bl') ? (d.brightlocal?.domainAuthority ?? null) : null;
+  return `
+    <div class="widget">
+      <div class="widget-head"><h3>${svg('link')} Off-page &amp; backlinks</h3></div>
+      <div class="empty">
+        <span class="conn-ic" style="margin:0 auto 10px">${svg('link', 'ic')}</span>
+        <p><b>No backlink or competitor data source is connected.</b></p>
+        <p class="small">Live backlinks (Ahrefs), referring domains and competitor analysis (SEMrush) need a paid API key, which isn't set up in this app — so nothing is shown here rather than estimated numbers.</p>
+        ${da != null ? `<div class="wstats" style="max-width:260px;margin:14px auto 0">${wstat('Domain Authority', da + ' <span class="muted small">(BrightLocal)</span>')}</div>` : ''}
+      </div>
+    </div>`;
+}
+
+// (legacy Ahrefs/SEMrush renderer kept below but no longer reached)
+function tabOffpageLegacy(d) {
   const bl = d.backlinksProfile;
   const backlinks = d.connectors.ahrefs ? `
     <div class="wstats">
@@ -864,11 +984,11 @@ function tabOffpage(d) {
 // ---------- gated helpers ----------
 function gatedTab(service, key) {
   const control = isAdmin()
-    ? `<label class="switch" style="margin:12px auto 0"><input type="checkbox" data-connector="${key}"><span class="track"></span><span class="knob"></span></label>
-       <p class="small" style="margin-top:10px">Enable it to load ${esc(service)} data.</p>`
-    : `<p class="small" style="margin-top:10px">This section isn't enabled for your report yet.</p>`;
+    ? `<button class="btn btn-sm" data-connect style="margin-top:12px">${svg('plug')} Connect data</button>
+       <p class="small" style="margin-top:10px">Connect it to load ${esc(service)} data.</p>`
+    : `<p class="small" style="margin-top:10px">This section isn't connected for your report yet.</p>`;
   return `<div class="widget"><div class="empty">
-    <p><b>${esc(service)}</b> is turned off for this client.</p>
+    <p><b>${esc(service)}</b> isn't connected for this client.</p>
     ${control}
   </div></div>`;
 }
@@ -876,14 +996,15 @@ function gatedInner(service, key, iconName) {
   return `<div class="empty">
     <span class="conn-ic" style="margin:0 auto 10px">${svg(iconName, 'ic')}</span>
     <p>${isAdmin() ? `Connect <b>${esc(service)}</b> to unlock this data.` : `<b>${esc(service)}</b> data isn't enabled for your report.`}</p>
-    ${isAdmin() ? `<label class="switch" style="margin:12px auto 0"><input type="checkbox" data-connector="${key}"><span class="track"></span><span class="knob"></span></label>` : ''}
   </div>`;
 }
 
 // ---------- Google connect modal ----------
 function openGoogleModal() {
   const g = state.currentClient.google || {};
-  $('#g-gsc').value = g.gscSiteUrl || '';
+  // Default the Search Console site to a domain property for this host, so the
+  // field is never blank even before auto-detect runs.
+  $('#g-gsc').value = g.gscSiteUrl || (state.currentClient.url ? 'sc-domain:' + hostOf(state.currentClient.url) : '');
   $('#g-ga4').value = g.ga4PropertyId || '';
   $('#g-gbp').value = g.gbpLocationId || '';
   $('#g-gbp-acct').value = g.gbpAccountId || '';
@@ -891,10 +1012,56 @@ function openGoogleModal() {
   $('#bl-loc').value = bl.locationId || '';
   $('#bl-report').value = bl.gbpReportId || '';
   $('#google-ok').textContent = '';
+  $('#g-detect-note').textContent = '';
+  $('#g-detect-note').className = 'detect-note';
+  $('#g-gsc-list').innerHTML = '';
+  $('#g-ga4-list').innerHTML = '';
   $('#modal-root').classList.remove('hidden');
+  // Populate the pick-lists and fill any blank field from the best match.
+  discoverGoogle({ auto: true });
 }
+
+// Ask the server which GSC sites / GA4 properties the service account can see,
+// fill the dropdowns, and auto-fill the best match for this client.
+// `auto` (modal open) only fills blank fields and stays quiet on failure;
+// an explicit button click overwrites and reports what happened.
+async function discoverGoogle({ auto = false } = {}) {
+  const note = $('#g-detect-note'), btn = $('#g-detect');
+  if (!auto) { note.textContent = 'Searching your Google account…'; note.className = 'detect-note'; }
+  if (btn) btn.disabled = true;
+  try {
+    const r = await api('/api/google/discover?clientId=' + encodeURIComponent(state.currentClientId));
+    const saEl = $('#sa-email');
+    if (saEl && r.serviceAccountEmail) saEl.textContent = r.serviceAccountEmail;
+    if (!r.configured) {
+      if (!auto) { note.textContent = "Google service account isn't connected — enter the IDs by hand, or ask your admin to connect it."; note.className = 'detect-note warn'; }
+      return;
+    }
+    const gsc = r.gscSites || [], ga4 = r.ga4Props || [];
+    $('#g-gsc-list').innerHTML = gsc.map((s) => `<option value="${esc(s.siteUrl)}">${esc(s.siteUrl)}</option>`).join('');
+    $('#g-ga4-list').innerHTML = ga4.map((p) => `<option value="${esc(p.id)}">${esc((p.name || p.id) + (p.account ? ' — ' + p.account : ''))}</option>`).join('');
+    const sug = r.suggestion || {};
+    const filled = [];
+    if (sug.gscSiteUrl && (!auto || !state.currentClient.google?.gscSiteUrl)) { $('#g-gsc').value = sug.gscSiteUrl; filled.push('Search Console'); }
+    if (sug.ga4PropertyId && (!auto || !$('#g-ga4').value)) { $('#g-ga4').value = sug.ga4PropertyId; filled.push('GA4' + (sug.ga4Name ? ` (${sug.ga4Name})` : '')); }
+    const counts = `${gsc.length} site${gsc.length === 1 ? '' : 's'}, ${ga4.length} GA4 propert${ga4.length === 1 ? 'y' : 'ies'} available.`;
+    if (filled.length) { note.textContent = `Matched ${filled.join(' & ')}. ${counts} Use the ▾ lists to change.`; note.className = 'detect-note ok'; }
+    else if (!auto) { note.textContent = `No automatic match for this site. ${counts} Pick yours from the ▾ lists.`; note.className = 'detect-note'; }
+  } catch (e) {
+    if (!auto) { note.textContent = 'Detect failed: ' + e.message; note.className = 'detect-note warn'; }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+$('#g-detect')?.addEventListener('click', () => discoverGoogle({ auto: false }));
 function closeModal() { $('#modal-root').classList.add('hidden'); }
 $('#modal-root').addEventListener('click', (e) => { if (e.target.closest('[data-close-modal]')) closeModal(); });
+
+// ---------- "How to connect GSC & GA4" help modal (portfolio) ----------
+$('#help-btn')?.addEventListener('click', () => $('#help-modal')?.classList.remove('hidden'));
+$('#help-modal')?.addEventListener('click', (e) => {
+  if (e.target.closest('[data-close-modal]')) $('#help-modal').classList.add('hidden');
+});
 $('#google-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   try {

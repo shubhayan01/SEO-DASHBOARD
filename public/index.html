@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>EMOD· Client Intelligence</title>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=20261201" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%234f46e5'/><text x='16' y='22' font-family='Arial' font-size='18' font-weight='700' fill='white' text-anchor='middle'>J</text></svg>" />
   <script>
     (function () {
@@ -26,8 +26,8 @@
       <p class="login-sub">Sign in to your agency workspace.</p>
       <form id="login-form">
         <label class="field">
-          <span>Email</span>
-          <input type="email" id="login-email" autocomplete="username" placeholder="you@agency.com" required />
+          <span>Email or username</span>
+          <input type="text" id="login-email" autocomplete="username" placeholder="emod" required />
         </label>
         <label class="field">
           <span>Password</span>
@@ -95,7 +95,8 @@
           <div class="page-head-actions">
             <span id="sync-note" class="sync-note"></span>
             <span id="google-status" class="pill pill-mock">Checking connection…</span>
-            <button class="btn btn-ghost" id="sync-btn" data-admin title="Find real Google data for every site, estimate the rest">Sync</button>
+            <button class="btn btn-ghost" id="help-btn" data-admin title="Step-by-step: connect Search Console &amp; GA4 for your clients">How to connect GSC &amp; GA4</button>
+            <button class="btn btn-ghost" id="sync-btn" data-admin title="Pull real Google &amp; BrightLocal data for every connected site">Sync</button>
             <button class="btn btn-primary" data-go="add" data-admin>Add client</button>
           </div>
         </header>
@@ -197,16 +198,32 @@
         </button>
       </div>
       <div class="modal-body">
-        <p class="muted small">Enter the property IDs for this client. When the agency service account has access, these widgets switch from sample data to live Google data automatically.</p>
+        <p class="muted small">Connect this client's Google data. Hit <b>Auto-detect</b> to pull in the Search Console site and GA4 property automatically, or pick them from the lists — no need to copy IDs by hand.</p>
+        <div class="detect-bar">
+          <button type="button" class="btn btn-primary btn-sm" id="g-detect">✨ Auto-detect from Google account</button>
+          <span id="g-detect-note" class="detect-note"></span>
+        </div>
         <form id="google-form">
           <label class="field">
-            <span>Search Console — site URL</span>
-            <input type="text" id="g-gsc" placeholder="https://acmedental.com/  or  sc-domain:acmedental.com" />
+            <span>Search Console — site</span>
+            <input type="text" id="g-gsc" list="g-gsc-list" placeholder="Pick a site, or sc-domain:acmedental.com" autocomplete="off" />
+            <datalist id="g-gsc-list"></datalist>
           </label>
           <label class="field">
-            <span>GA4 — property ID</span>
-            <input type="text" id="g-ga4" placeholder="e.g. 412345678" />
+            <span>GA4 — property</span>
+            <input type="text" id="g-ga4" list="g-ga4-list" placeholder="Pick a property, or e.g. 412345678" autocomplete="off" />
+            <datalist id="g-ga4-list"></datalist>
           </label>
+          <details class="setup-help">
+            <summary>GA4 not showing up? How to connect it (one-time, on Google)</summary>
+            <ol>
+              <li>In <b>Google Cloud Console → APIs &amp; Services → Library</b>, enable the <b>Google Analytics Admin API</b> and <b>Google Analytics Data API</b>.</li>
+              <li>In <b>GA4 → Admin → Property Access Management</b>, add this service-account email as a <b>Viewer</b>:
+                <code id="sa-email">(connect to load)</code></li>
+              <li>Come back and hit <b>Auto-detect</b> — the property will appear in the list. (Or paste the numeric Property ID from GA4 → Admin → Property Settings.)</li>
+            </ol>
+            <p class="muted small">Same idea for the others: Search Console → Settings → Users &amp; permissions; Business Profile → add the email as a manager.</p>
+          </details>
           <label class="field">
             <span>Business Profile — location ID</span>
             <input type="text" id="g-gbp" placeholder="locations/1234567890" />
@@ -234,6 +251,47 @@
     </div>
   </div>
 
-  <script src="app.js"></script>
+  <!-- ===== HOW-TO-CONNECT HELP MODAL ===== -->
+  <div id="help-modal" class="modal-root hidden">
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h3>How to connect Search Console &amp; GA4</h3>
+        <button class="icon-btn" data-close-modal aria-label="Close">
+          <svg viewBox="0 0 24 24" class="ic"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="muted small">One-time setup on Google. You grant this dashboard's service account read access, then every client's data pulls in automatically on <b>Sync</b>. You never copy numbers by hand.</p>
+
+        <div class="field-group-sep">The service-account email</div>
+        <p class="small">Everything below means giving read access to one email — the dashboard's service account. Open any client's <b>Connect data → Auto-detect</b> to see it; it looks like <code>name@project.iam.gserviceaccount.com</code>.</p>
+
+        <div class="field-group-sep">Connect Search Console (GSC)</div>
+        <ol class="help-steps">
+          <li>Open <b>Google Search Console</b> and pick the client's property.</li>
+          <li>Go to <b>Settings → Users and permissions → Add user</b>.</li>
+          <li>Paste the <b>service-account email</b> and set the permission to <b>Full</b> (or Restricted). Click <b>Add</b>.</li>
+          <li>Back here, open the client → <b>Connect data → Auto-detect</b>. The site appears in the list — pick it and <b>Save</b>.</li>
+        </ol>
+
+        <div class="field-group-sep">Connect Google Analytics 4 (GA4)</div>
+        <ol class="help-steps">
+          <li>In <b>Google Cloud Console → APIs &amp; Services → Library</b>, enable the <b>Google Analytics Admin API</b> and <b>Google Analytics Data API</b> (once per project, not per client).</li>
+          <li>In <b>GA4 → Admin → Property access management → +</b>, add the <b>service-account email</b> as a <b>Viewer</b> and click <b>Add</b>.</li>
+          <li>Back here, open the client → <b>Connect data → Auto-detect</b>. The GA4 property appears — pick it and <b>Save</b>. (Or paste the numeric Property ID from GA4 → Admin → Property Settings.)</li>
+        </ol>
+
+        <div class="field-group-sep">Do it for every client</div>
+        <p class="small">Repeat the two "add the email" steps for each client's property. The API enabling (GA4 step 1) is done only once for the whole account. When they're connected, hit <b>Sync</b> on the Portfolio to pull live data for everyone at once.</p>
+
+        <div class="form-actions">
+          <button type="button" class="btn btn-primary" data-close-modal>Got it</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js?v=20261207b"></script>
 </body>
 </html>

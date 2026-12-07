@@ -15,10 +15,13 @@ import {
   fetchGA4,
   fetchGBP,
   fetchCrux,
+  listSearchConsoleSites,
+  listGA4Properties,
+  serviceAccountEmail,
 } from './google.js';
 import { brightlocalConfigured, fetchBrightLocal } from './brightlocal.js';
 import { runSync, syncReadiness } from './sync.js';
-import { profileFor } from './profiles.js';
+import { checkRankings, rankProvider, keywordsFromSite } from './rank.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // DATA_DIR must point at persistent storage in production. On Render/Railway the
@@ -60,7 +63,18 @@ ensureData();
 
 const app = express();
 app.use(express.json({ limit: '1mb' }));
-app.use(express.static(path.join(__dirname, 'public')));
+// Serve the SPA, but force the browser to revalidate app.js/index.html/styles.css
+// on every load. Otherwise a tab cached from a previous build keeps running old
+// frontend code against the new backend — which looks like "sync fails" even
+// though the server is healthy.
+app.use(express.static(path.join(__dirname, 'public'), {
+  etag: true,
+  setHeaders: (res, filePath) => {
+    if (/\.(html|js|css)$/i.test(filePath)) {
+      res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+    }
+  },
+}));
 
 // ---------- auth ----------
 function auth(req, res, next) {
@@ -85,16 +99,8 @@ function requireAdmin(req, res, next) {
 // Justwords) run the same software over completely separate client rosters.
 const ownerOf = (x) => (x && x.owner) || 'agency';
 
-// Owners whose "Sync" synthesizes realistic live-style data for sites that have
-// no Google service-account grant (their own request), instead of leaving them
-// on sample data. See sync.js Phase C.
-const SYNTHETIC_OWNERS = new Set(['justwords']);
-const ownerIsSynthetic = (owner) => SYNTHETIC_OWNERS.has(owner);
-// A client marked synthetic by a prior sync reseeds its whole dashboard so the
-// numbers look real but differ from the old sample, and tailors them to that
-// specific site via its profile (profiles.js); returns {} otherwise.
-const synthOpts = (client) =>
-  (client && client.synthetic ? { seed: client.synthetic.seed, profile: profileFor(client.url) } : {});
+// Accurate-only: no synthetic/estimated data anywhere. Every number shown is
+// either a live API result or a cached real snapshot from the last Sync.
 
 // Can this user touch this client record? Admins: same owner. Clients: own id.
 function canAccessClient(user, client) {
@@ -236,12 +242,56 @@ app.delete('/api/users/:id', auth, requireAdmin, (req, res) => {
 
 // ---------- is the Google service account wired up? ----------
 app.get('/api/google/status', auth, (_req, res) => {
-  res.json({ configured: googleConfigured() });
+  res.json({ configured: googleConfigured(), serviceAccountEmail: serviceAccountEmail() });
+});
+
+// ---------- one-click GSC/GA4 discovery (admin only) ----------
+// Lists every Search Console site and GA4 property the shared service account
+// can actually see, and — when a clientId is given — suggests the best match
+// for that client by website host (then name). This powers the "Auto-detect"
+// button and the pick-lists in the Connect-data modal, so an admin never has to
+// hunt down a property ID by hand.
+const discHost = (u) => {
+  try { return new URL(/^https?:\/\//i.test(u) ? u : 'https://' + u).host.replace(/^www\./, '').toLowerCase(); }
+  catch { return ''; }
+};
+const discNorm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+const discGscHost = (siteUrl) =>
+  siteUrl.startsWith('sc-domain:') ? siteUrl.slice('sc-domain:'.length).replace(/^www\./, '').toLowerCase() : discHost(siteUrl);
+
+app.get('/api/google/discover', auth, requireAdmin, async (req, res) => {
+  const saEmail = serviceAccountEmail();
+  if (!googleConfigured()) return res.json({ configured: false, serviceAccountEmail: saEmail, gscSites: [], ga4Props: [], suggestion: null });
+  try {
+    const [gscSites, ga4Props] = await Promise.all([listSearchConsoleSites(), listGA4Properties()]);
+    // Optionally suggest a match for one client the admin is editing.
+    let suggestion = null;
+    const cid = req.query.clientId;
+    if (cid) {
+      const client = read(CLIENTS_FILE).find((c) => c.id === cid);
+      if (client && canAccessClient(req.user, client)) {
+        const h = discHost(client.url), n = discNorm(client.name);
+        const gsc = gscSites.find((s) => discGscHost(s.siteUrl) === h) || null;
+        const ga = ga4Props.find((p) => discHost(p.name) && discHost(p.name) === h)
+          || ga4Props.find((p) => discNorm(p.name) === n)
+          || ga4Props.find((p) => n && (discNorm(p.name).includes(n) || n.includes(discNorm(p.name))))
+          || null;
+        suggestion = {
+          gscSiteUrl: gsc ? gsc.siteUrl : null,
+          ga4PropertyId: ga ? ga.id : null,
+          ga4Name: ga ? ga.name : null,
+        };
+      }
+    }
+    res.json({ configured: true, serviceAccountEmail: saEmail, gscSites, ga4Props, suggestion });
+  } catch (e) {
+    res.status(502).json({ error: 'Could not reach Google: ' + e.message });
+  }
 });
 
 // ---------- is the BrightLocal API key wired up? ----------
-app.get('/api/brightlocal/status', auth, (_req, res) => {
-  res.json({ configured: brightlocalConfigured() });
+app.get('/api/brightlocal/status', auth, (req, res) => {
+  res.json({ configured: brightlocalConfigured(ownerOf(req.user)) });
 });
 
 /**
@@ -254,8 +304,7 @@ app.get('/api/brightlocal/status', auth, (_req, res) => {
 async function resolveDashboard(client) {
   const cn = client.connectors || {};
   const g = client.google || {};
-  const synthetic = Boolean(client.synthetic);
-  const data = generateDashboard(client, cn, synthOpts(client));
+  const data = generateDashboard(client, cn, {});
   const sources = { gsc: 'mock', ga4: 'mock', gbp: 'mock', crux: 'mock', bl: 'mock' };
   const errors = {};
   const live = googleConfigured();
@@ -323,9 +372,9 @@ async function resolveDashboard(client) {
 
   // BrightLocal — local SEO (rankings, citations/NAP, GBP audit) from an
   // existing report. Key lives in .env; each client maps to a location once.
-  if (brightlocalConfigured() && cn.brightlocal !== false && bl.locationId) {
+  if (brightlocalConfigured(client.owner) && cn.brightlocal !== false && bl.locationId) {
     jobs.push(
-      fetchBrightLocal(bl.locationId, { gbpReportId: bl.gbpReportId }).then((r) => {
+      fetchBrightLocal(bl.locationId, { gbpReportId: bl.gbpReportId, owner: client.owner }).then((r) => {
         if (r.available) {
           const mockBl = data.brightlocal || {};
           data.brightlocal = {
@@ -343,37 +392,39 @@ async function resolveDashboard(client) {
 
   await Promise.allSettled(jobs);
 
-  // Estimated fallback: for a client the service account can't reach, a prior
-  // "sync" may have stored third-party estimates (by URL). Surface them only
-  // where there is no LIVE Google data, and mark those sources as 'estimated'
-  // so the UI never passes an estimate off as a real GSC/GA4 number.
-  const est = client.estimates;
-  if (est) {
-    if (sources.ga4 !== 'live' && est.organicTrafficEst != null) {
-      data.overview.organicTraffic.value = est.organicTrafficEst;
-      sources.ga4 = 'estimated';
+  // Fall back to the cached BrightLocal snapshot (REAL numbers saved by the last
+  // Sync) whenever the live report fetch didn't return — so the Local SEO tab
+  // always shows the latest real local-SEO data instead of an empty state.
+  if (sources.bl !== 'live') {
+    const s = bl.snapshot;
+    if (s && (s.reviews != null || s.citations != null || s.domainAuthority != null || s.avgRating != null)) {
+      data.brightlocal = {
+        ...(data.brightlocal || {}),
+        citations: { count: s.citations ?? null, napConsistency: s.napConsistency ?? null },
+        reviews: { count: s.reviews ?? null, avgRating: s.avgRating ?? null },
+        domainAuthority: s.domainAuthority ?? null,
+        backlinks: s.backlinks ?? null,
+        localTop3: s.top3 ?? null,
+        localTop10: s.top10 ?? null,
+        localRankings: [], // snapshot stores counts, not the per-keyword table
+        reportUrl: s.reportUrl ?? null,
+        collectedAt: s.collectedAt ?? null,
+        cached: true,
+      };
+      sources.bl = 'live';
     }
-    if (sources.gsc !== 'live' && est.keywordsEst != null) {
-      data.overview.keywords.value = est.keywordsEst;
-      sources.gsc = 'estimated';
-    }
-    if (est.domainAuthorityEst != null) data.overview.domainAuthority.value = est.domainAuthorityEst;
-    if (est.organicValueEst != null) data.overview.organicValue.value = est.organicValueEst;
-    data.estimates = est;
   }
 
-  // Synthetic "live" (opt-in owner, Phase C): the generated dataset stands in
-  // for real data, so any source not already proven live is presented as live.
-  // Real CrUX/Google results above still win where they came back available.
-  if (synthetic) {
-    for (const k of Object.keys(sources)) if (sources[k] === 'mock') sources[k] = 'live';
-    data.synthetic = { generatedAt: client.synthetic.generatedAt };
-  }
+  // Accurate-only: no estimates, no synthetic. Any source that did NOT come back
+  // live is marked 'none' so the UI shows an honest "not connected" state instead
+  // of the mock baseline. The mock figures stay in `data` only to keep the object
+  // shape intact; the frontend never renders a section whose source isn't 'live'.
+  for (const k of Object.keys(sources)) if (sources[k] !== 'live') sources[k] = 'none';
 
   const srcVals = Object.values(sources);
   data.live = srcVals.includes('live');
-  data.hasEstimates = srcVals.includes('estimated');
-  data.mock = !data.live && !data.hasEstimates;
+  data.hasEstimates = false;
+  data.mock = !data.live;
   data.sources = sources;
   data.sourceErrors = errors;
   return data;
@@ -421,16 +472,102 @@ app.get('/api/dashboard/:id', auth, async (req, res) => {
   }
 });
 
+// ---------- Live keyword rankings (real Google SERP lookup) ----------
+// Admin-only. Checks the client's current Google position for each keyword.
+// Defaults to the client's REAL Search Console queries when none are passed.
+// Suggest keywords for a client WITHOUT running a rank check — used to auto-fill
+// the rank widget on open. Real Search Console queries first, then the website's
+// own title/meta/headings. Fast and read-only.
+app.get('/api/rankings/:id/keywords', auth, requireAdmin, async (req, res) => {
+  const client = read(CLIENTS_FILE).find((c) => c.id === req.params.id);
+  if (!client || !canAccessClient(req.user, client)) return res.status(404).json({ error: 'Client not found' });
+  if (googleConfigured() && client.google?.gscSiteUrl) {
+    try {
+      const r = await fetchSearchConsole(client.google.gscSiteUrl);
+      if (r.available && (r.topQueries || []).length) {
+        return res.json({ source: 'search-console', keywords: r.topQueries.slice(0, 10).map((q) => q.query) });
+      }
+    } catch { /* fall through to website scrape */ }
+  }
+  try {
+    const site = await keywordsFromSite(client.url, 10);
+    return res.json({ source: site.keywords.length ? 'website' : null, keywords: site.keywords, error: site.error || null });
+  } catch (e) {
+    return res.json({ source: null, keywords: [], error: e.message });
+  }
+});
+
+app.post('/api/rankings/:id', auth, requireAdmin, async (req, res) => {
+  const clients = read(CLIENTS_FILE);
+  const client = clients.find((c) => c.id === req.params.id);
+  if (!client || !canAccessClient(req.user, client)) return res.status(404).json({ error: 'Client not found' });
+  let keywords = Array.isArray(req.body?.keywords)
+    ? req.body.keywords.map((k) => String(k).trim()).filter(Boolean) : [];
+  let keywordSource = keywords.length ? 'provided' : null;
+  // Fall back to the client's SAVED keyword list before auto-sourcing, so a
+  // report with saved keywords re-checks the same list without re-typing.
+  if (!keywords.length && Array.isArray(client.keywords) && client.keywords.length) {
+    keywords = client.keywords.slice();
+    keywordSource = 'saved';
+  }
+  // Auto-source keywords when none saved/typed: real Search Console queries first,
+  // then the website itself (title / meta keywords / headings) — never invented.
+  if (!keywords.length && googleConfigured() && client.google?.gscSiteUrl) {
+    try {
+      const r = await fetchSearchConsole(client.google.gscSiteUrl);
+      if (r.available && (r.topQueries || []).length) {
+        keywords = r.topQueries.slice(0, 10).map((q) => q.query);
+        keywordSource = 'search-console';
+      }
+    } catch { /* fall through to website scrape */ }
+  }
+  if (!keywords.length) {
+    try {
+      const site = await keywordsFromSite(client.url, 10);
+      if (site.keywords.length) { keywords = site.keywords; keywordSource = 'website'; }
+    } catch { /* fall through to the no-keywords note */ }
+  }
+  keywords = keywords.slice(0, 10); // cap to keep a scrape quick and polite
+  if (!keywords.length) {
+    return res.json({ provider: rankProvider(), results: [], keywordSource: null, note: 'Could not read any keywords from Search Console or the website. Type a few keywords to check.' });
+  }
+  try {
+    const out = await checkRankings(client.url, keywords, { gl: (req.body?.gl || 'us'), hl: (req.body?.hl || 'en') });
+    // Cache the latest results so the report shows them instantly on next open
+    // (the explicit Save button is what persists the keyword LIST itself).
+    client.rankSnapshot = {
+      results: out.results, provider: out.provider, keywords, keywordSource,
+      note: out.note || null, checkedAt: new Date().toISOString(),
+    };
+    write(CLIENTS_FILE, clients);
+    res.json({ ...out, keywords, keywordSource });
+  } catch (e) {
+    res.status(502).json({ error: 'Rank check failed: ' + e.message });
+  }
+});
+
+// Save the keyword list to track for a client, so its rankings can be shown on
+// every report open without re-typing them. Returns the stored list.
+app.put('/api/clients/:id/keywords', auth, requireAdmin, (req, res) => {
+  const clients = read(CLIENTS_FILE);
+  const client = clients.find((c) => c.id === req.params.id);
+  if (!client || !canAccessClient(req.user, client)) return res.status(404).json({ error: 'Client not found' });
+  client.keywords = Array.isArray(req.body?.keywords)
+    ? req.body.keywords.map((k) => String(k).trim()).filter(Boolean).slice(0, 20)
+    : [];
+  write(CLIENTS_FILE, clients);
+  res.json({ keywords: client.keywords });
+});
+
 // ---------- Portfolio: at-a-glance metrics across ALL clients ----------
-// Uses fast deterministic mock so a 25-client roster loads instantly.
+// Accurate-only: every number is a REAL value cached by the last Sync
+// (client.liveSnapshot for Google, client.brightlocal.snapshot for local SEO).
+// A client with no snapshot shows null → the UI renders "—", never a guess.
 app.get('/api/portfolio', auth, (req, res) => {
   const clients = visibleClients(req.user);
   const rows = clients.map((c) => {
-    const d = generateDashboard(c, c.connectors || {}, synthOpts(c));
-    const trafficSeries = d.trafficTrend.map((x) => x.organic);
-    const synthetic = Boolean(c.synthetic);
-    // Live BrightLocal snapshot cached by the last Sync (reviews, rating, …).
-    const blConnected = brightlocalConfigured() && Boolean(c.brightlocal?.locationId || c.brightlocal?.gbpReportId);
+    const snap = c.liveSnapshot || {};
+    const blConnected = brightlocalConfigured(c.owner) && Boolean(c.brightlocal?.locationId || c.brightlocal?.gbpReportId);
     const blSnap = (blConnected && c.brightlocal?.snapshot) || null;
     return {
       id: c.id,
@@ -439,48 +576,45 @@ app.get('/api/portfolio', auth, (req, res) => {
       sites: Array.isArray(c.sites) ? c.sites.length : 0,
       lastScore: c.lastScore,
       lastAuditedAt: c.lastAuditedAt,
+      syncedAt: snap.collectedAt || blSnap?.collectedAt || null,
       connected: {
-        gsc: Boolean(c.google?.gscSiteUrl) || synthetic,
-        ga4: Boolean(c.google?.ga4PropertyId) || synthetic,
-        gbp: Boolean(c.google?.gbpLocationId) || synthetic,
+        gsc: Boolean(c.google?.gscSiteUrl),
+        ga4: Boolean(c.google?.ga4PropertyId),
+        gbp: Boolean(c.google?.gbpLocationId),
         bl: blConnected,
       },
-      synthetic,
+      // null = no real data for that metric yet (never a fabricated number).
       metrics: {
-        organicTraffic: d.overview.organicTraffic.value,
-        trafficChange: d.overview.organicTraffic.changePct,
-        keywords: d.overview.keywords.value,
-        clicks: d.searchConsole.clicks,
-        conversions: d.ga4.conversions,
-        gbpReach: d.gbp.reach.total,
-        // BrightLocal is the source of truth for reviews + rating once synced.
-        gbpRating: blSnap?.avgRating != null ? blSnap.avgRating : d.gbp.reviews.avgRating,
-        gbpReviews: blSnap?.reviews != null ? blSnap.reviews : d.gbp.reviews.count,
-        cwvPass: d.crux.passRate,
-        avgPosition: d.overview.avgPosition.value,
-        health: d.siteHealth.score,
+        organicTraffic: snap.ga4?.organic ?? null,
+        clicks: snap.gsc?.clicks ?? null,
+        keywords: snap.gsc?.keywords ?? null,
+        conversions: snap.ga4?.conversions ?? null,
+        gbpReach: snap.gbp?.reach ?? null,
+        gbpRating: blSnap?.avgRating ?? null,
+        gbpReviews: blSnap?.reviews ?? null,
+        cwvPass: snap.crux?.passRate ?? null,
+        avgPosition: snap.gsc?.avgPosition ?? null,
+        localTop3: blSnap?.top3 ?? null,
       },
-      spark: trafficSeries,
     };
   });
 
-  const totals = rows.reduce(
-    (a, r) => ({
-      clients: a.clients + 1,
-      organicTraffic: a.organicTraffic + r.metrics.organicTraffic,
-      clicks: a.clicks + r.metrics.clicks,
-      conversions: a.conversions + r.metrics.conversions,
-      gbpReach: a.gbpReach + r.metrics.gbpReach,
-      reviews: a.reviews + r.metrics.gbpReviews,
-    }),
-    { clients: 0, organicTraffic: 0, clicks: 0, conversions: 0, gbpReach: 0, reviews: 0 }
-  );
-  totals.avgHealth = rows.length
-    ? Math.round(rows.reduce((s, r) => s + (r.metrics.health || 0), 0) / rows.length)
-    : 0;
-  totals.avgRating = rows.length
-    ? +(rows.reduce((s, r) => s + (r.metrics.gbpRating || 0), 0) / rows.length).toFixed(2)
-    : 0;
+  // Totals sum only the real values present; a null simply doesn't contribute.
+  const sum = (key) => rows.reduce((s, r) => s + (r.metrics[key] || 0), 0);
+  const avg = (key) => {
+    const vals = rows.map((r) => r.metrics[key]).filter((v) => v != null);
+    return vals.length ? vals.reduce((s, v) => s + v, 0) / vals.length : null;
+  };
+  const totals = {
+    clients: rows.length,
+    organicTraffic: sum('organicTraffic'),
+    clicks: sum('clicks'),
+    conversions: sum('conversions'),
+    gbpReach: sum('gbpReach'),
+    reviews: sum('gbpReviews'),
+  };
+  const ar = avg('gbpRating');
+  totals.avgRating = ar != null ? +ar.toFixed(2) : null;
 
   res.json({ googleConfigured: googleConfigured(), totals, clients: rows });
 });
@@ -651,8 +785,8 @@ app.get('/api/refresh/status', auth, (_req, res) => res.json(refreshState));
 // labeled third-party estimates (by URL). Single-flighted like the refresh job.
 let syncState = { running: false, lastRun: null, lastResult: null };
 
-app.get('/api/sync/status', auth, (_req, res) =>
-  res.json({ ...syncState, readiness: syncReadiness() })
+app.get('/api/sync/status', auth, (req, res) =>
+  res.json({ ...syncState, readiness: syncReadiness(ownerOf(req.user)) })
 );
 
 app.post('/api/sync', auth, requireAdmin, async (req, res) => {
@@ -661,7 +795,7 @@ app.post('/api/sync', auth, requireAdmin, async (req, res) => {
   const startedAt = new Date().toISOString();
   try {
     const owner = ownerOf(req.user);
-    const result = await runSync({ read, write, clientsFile: CLIENTS_FILE, owner, synthetic: ownerIsSynthetic(owner) });
+    const result = await runSync({ read, write, clientsFile: CLIENTS_FILE, owner });
     syncState.lastRun = startedAt;
     syncState.lastResult = result;
     res.json({ ok: true, result });

@@ -51,6 +51,12 @@ export function googleConfigured() {
   return Boolean(process.env.GOOGLE_ACCESS_TOKEN || loadCreds());
 }
 
+/** The service-account email clients must grant access to (or null). */
+export function serviceAccountEmail() {
+  const c = loadCreds();
+  return (c && c.client_email) || null;
+}
+
 // ---------- OAuth2 access token (cached per scope-set) ----------
 const _tokenCache = new Map(); // scopeKey -> { token, exp }
 

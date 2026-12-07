@@ -1,11 +1,11 @@
 [
   {
     "id": "u1",
-    "email": "admin@agency.com",
+    "email": "emod",
     "role": "admin",
     "clientId": null,
     "owner": "agency",
-    "passwordHash": "$2a$10$qv6zKqFph8iA8kN5OMmls.IwakR/9X2RtLIYUM5yg8CBJ7/2f6SCm"
+    "passwordHash": "$2a$10$.7P/Blt9SRy0oyVcFSJOXeU6s0RCGVik/1L4zkcGbAEl9..yA3LWu"
   },
   {
     "id": "894fb605-6065-4491-b119-e25483122ca4",
@@ -191,10 +191,18 @@
   },
   {
     "id": "43036a9c-f8a8-4bfe-af0e-a77e071acf86",
-    "email": "justwords@admin",
+    "email": "justwords",
     "role": "admin",
     "clientId": null,
     "owner": "justwords",
-    "passwordHash": "$2a$10$pPKLHLERaEaD5txlR9ZqKOEDY.ZIVw15vkmHRnOSmwUXLzjJTHFvG"
+    "passwordHash": "$2a$10$34tLQbQtjkqFb9DSrNjIdO9q9y2wdSu4L2lwur174C7nsnWC4AYtG"
+  },
+  {
+    "id": "c273e8db-f40f-4102-9720-94940c0c3d51",
+    "email": "admin",
+    "role": "admin",
+    "clientId": null,
+    "owner": "jwclients",
+    "passwordHash": "$2a$10$KSxOmThtI1GdaUeqzewZIupyBUGosbV28ekkGsFal/tRuFkab3OHO"
   }
 ]

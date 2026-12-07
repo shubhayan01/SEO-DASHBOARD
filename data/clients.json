@@ -5,8 +5,8 @@
     "name": "Bravo Protection",
     "url": "https://bravoprotectionmn.com/",
     "createdAt": "2026-08-11T04:57:01.678Z",
-    "lastScore": 87,
-    "lastAuditedAt": "2026-09-15T04:41:00.847Z",
+    "lastScore": 95,
+    "lastAuditedAt": "2026-11-03T04:54:15.683Z",
     "connectors": {
       "semrush": false,
       "brightlocal": true
@@ -34,6 +34,15 @@
         "reportUrl": "https://tools.brightlocal.com/seo-tools/admin/gpw/reports/view/417534",
         "collectedAt": "2026-10-31T06:30:47.036Z"
       }
+    },
+    "liveSnapshot": {
+      "collectedAt": "2026-12-01T10:16:13.772Z",
+      "gsc": {
+        "clicks": 76,
+        "impressions": 15132,
+        "avgPosition": 20,
+        "keywords": 12
+      }
     }
   },
   {
@@ -42,8 +51,8 @@
     "name": "Med-Vet Pharm",
     "url": "https://medvetpharm.com",
     "createdAt": "2026-08-11T04:57:01.678Z",
-    "lastScore": 73,
-    "lastAuditedAt": "2026-09-15T04:41:54.865Z",
+    "lastScore": 69,
+    "lastAuditedAt": "2026-11-04T09:31:59.111Z",
     "connectors": {
       "brightlocal": true
     },
@@ -78,13 +87,13 @@
     "name": "Alpha Floral",
     "url": "https://alphafloralsb.com",
     "createdAt": "2026-08-11T04:57:01.678Z",
-    "lastScore": 42,
-    "lastAuditedAt": "2026-09-15T04:42:23.862Z",
+    "lastScore": 37,
+    "lastAuditedAt": "2026-11-04T09:32:57.266Z",
     "connectors": {
       "brightlocal": true
     },
     "google": {
-      "gscSiteUrl": "https://alphafloralsb.com/",
+      "gscSiteUrl": "sc-domain:alphafloralsb.com",
       "ga4PropertyId": "",
       "gbpLocationId": "",
       "gbpAccountId": "",
@@ -106,6 +115,15 @@
         "reportUrl": "https://tools.brightlocal.com/seo-tools/admin/gpw/reports/view/493997",
         "collectedAt": "2026-10-31T06:30:55.942Z"
       }
+    },
+    "liveSnapshot": {
+      "collectedAt": "2026-12-01T10:16:15.071Z",
+      "gsc": {
+        "clicks": 1597,
+        "impressions": 226996,
+        "avgPosition": 4.4,
+        "keywords": 12
+      }
     }
   },
   {
@@ -115,7 +133,7 @@
     "url": "https://imit.com/",
     "createdAt": "2026-08-11T04:57:01.678Z",
     "lastScore": 80,
-    "lastAuditedAt": "2026-09-15T04:43:37.810Z",
+    "lastAuditedAt": "2026-11-04T09:34:34.263Z",
     "connectors": {
       "brightlocal": true
     },
@@ -151,7 +169,7 @@
     "url": "https://valleyridgedental.com/",
     "createdAt": "2026-08-11T04:57:01.678Z",
     "lastScore": 100,
-    "lastAuditedAt": "2026-09-15T04:43:57.758Z",
+    "lastAuditedAt": "2026-11-04T09:35:06.160Z",
     "connectors": {
       "brightlocal": true
     },
@@ -214,6 +232,15 @@
         "reportUrl": "https://tools.brightlocal.com/seo-tools/admin/gpw/reports/view/445204",
         "collectedAt": "2026-10-31T06:31:11.331Z"
       }
+    },
+    "liveSnapshot": {
+      "collectedAt": "2026-12-01T10:16:15.952Z",
+      "gsc": {
+        "clicks": 366,
+        "impressions": 80217,
+        "avgPosition": 8.9,
+        "keywords": 12
+      }
     }
   },
   {
@@ -223,7 +250,7 @@
     "url": "https://brooklynblvddental.com/",
     "createdAt": "2026-08-11T04:57:01.678Z",
     "lastScore": 100,
-    "lastAuditedAt": "2026-09-15T04:44:40.795Z",
+    "lastAuditedAt": "2026-11-04T09:36:03.873Z",
     "connectors": {
       "brightlocal": true
     },
@@ -249,6 +276,15 @@
         "top10": 0,
         "reportUrl": "https://tools.brightlocal.com/seo-tools/admin/gpw/reports/view/14306",
         "collectedAt": "2026-10-31T06:31:14.965Z"
+      }
+    },
+    "liveSnapshot": {
+      "collectedAt": "2026-12-01T10:16:17.491Z",
+      "gsc": {
+        "clicks": 583,
+        "impressions": 110875,
+        "avgPosition": 7.4,
+        "keywords": 12
       }
     }
   },
@@ -285,6 +321,15 @@
         "top10": 0,
         "reportUrl": "https://tools.brightlocal.com/seo-tools/admin/gpw/reports/view/492167",
         "collectedAt": "2026-10-31T06:31:19.481Z"
+      }
+    },
+    "liveSnapshot": {
+      "collectedAt": "2026-12-01T10:16:18.471Z",
+      "gsc": {
+        "clicks": 192,
+        "impressions": 59527,
+        "avgPosition": 18.3,
+        "keywords": 12
       }
     }
   },
@@ -475,7 +520,7 @@
     "url": "https://springcreekdental.net/",
     "createdAt": "2026-08-11T04:57:01.678Z",
     "lastScore": 91,
-    "lastAuditedAt": "2026-09-15T04:47:02.400Z",
+    "lastAuditedAt": "2026-11-04T09:38:43.318Z",
     "connectors": {
       "brightlocal": true
     },
@@ -574,6 +619,15 @@
         "reportUrl": "https://tools.brightlocal.com/seo-tools/admin/gpw/reports/view/125487",
         "collectedAt": "2026-10-31T06:32:33.798Z"
       }
+    },
+    "liveSnapshot": {
+      "collectedAt": "2026-12-01T10:16:19.347Z",
+      "gsc": {
+        "clicks": 1518,
+        "impressions": 341653,
+        "avgPosition": 6.6,
+        "keywords": 12
+      }
     }
   },
   {
@@ -582,8 +636,8 @@
     "name": "Guardian Property Management",
     "url": "https://www.guardianprop.com",
     "createdAt": "2026-08-11T04:57:01.678Z",
-    "lastScore": null,
-    "lastAuditedAt": null,
+    "lastScore": 85,
+    "lastAuditedAt": "2026-11-04T09:40:16.100Z",
     "connectors": {
       "brightlocal": true
     },
@@ -800,8 +854,8 @@
     "name": "Sun Control MN",
     "url": "https://suncontrolmn.com/",
     "createdAt": "2026-08-11T04:57:01.678Z",
-    "lastScore": null,
-    "lastAuditedAt": null,
+    "lastScore": 100,
+    "lastAuditedAt": "2026-11-04T09:42:29.142Z",
     "connectors": {
       "brightlocal": true
     },
@@ -836,8 +890,8 @@
     "name": "Solar Solutions",
     "url": "https://solarsolutionsvero.com/",
     "createdAt": "2026-08-11T04:57:01.678Z",
-    "lastScore": null,
-    "lastAuditedAt": null,
+    "lastScore": 100,
+    "lastAuditedAt": "2026-11-04T09:43:21.139Z",
     "connectors": {
       "brightlocal": true
     },
@@ -872,8 +926,8 @@
     "name": "JDL Access",
     "url": "https://jdlaccess.com/",
     "createdAt": "2026-08-11T04:57:01.678Z",
-    "lastScore": null,
-    "lastAuditedAt": null,
+    "lastScore": 95,
+    "lastAuditedAt": "2026-11-04T09:44:03.209Z",
     "connectors": {
       "brightlocal": true
     },
@@ -906,7 +960,8 @@
       "gbpAccountId": "",
       "gbpMapUrl": "https://www.google.com/maps?cid=2171991657467641198",
       "gbpCid": "2171991657467641198"
-    }
+    },
+    "brightlocal": {}
   },
   {
     "id": "2790386c-4f1e-4d61-aa42-7709d67c1fc9",
@@ -918,10 +973,7 @@
     "lastAuditedAt": null,
     "google": {},
     "connectors": {},
-    "synthetic": {
-      "seed": "uoyyzcqz1wimvqbdc36",
-      "generatedAt": "2026-10-27T06:38:01.074Z"
-    }
+    "brightlocal": {}
   },
   {
     "id": "d48ea0d3-2c96-4367-9c20-3ddc91b74df6",
@@ -929,14 +981,11 @@
     "url": "https://justwords.in/",
     "owner": "justwords",
     "createdAt": "2026-09-14T00:00:00.000Z",
-    "lastScore": null,
-    "lastAuditedAt": null,
+    "lastScore": 92,
+    "lastAuditedAt": "2026-11-04T09:44:51.379Z",
     "google": {},
     "connectors": {},
-    "synthetic": {
-      "seed": "qz2chc3z8imvqbdc36",
-      "generatedAt": "2026-10-27T06:38:01.074Z"
-    }
+    "brightlocal": {}
   },
   {
     "id": "8ff398d2-0a7c-45db-8306-1c0589e1742a",
@@ -944,13 +993,10 @@
     "url": "https://maxifygrowth.com/strategic-business-consulting-services/",
     "owner": "justwords",
     "createdAt": "2026-09-14T00:00:00.000Z",
-    "lastScore": null,
-    "lastAuditedAt": null,
+    "lastScore": 95,
+    "lastAuditedAt": "2026-11-04T09:45:12.234Z",
     "google": {},
     "connectors": {},
-    "synthetic": {
-      "seed": "5p3gusk7k0umvqbdc36",
-      "generatedAt": "2026-10-27T06:38:01.074Z"
-    }
+    "brightlocal": {}
   }
 ]

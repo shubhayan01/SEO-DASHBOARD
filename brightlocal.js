@@ -19,9 +19,20 @@
 
 const BASE = 'https://tools.brightlocal.com/seo-tools/api';
 
-/** True when we have an API key to talk to BrightLocal at all. */
-export function brightlocalConfigured() {
-  return Boolean(process.env.BRIGHTLOCAL_API_KEY);
+// BrightLocal is scoped PER TENANT (owner). The shared BRIGHTLOCAL_API_KEY
+// belongs to the agency (emod) only; another tenant gets BrightLocal solely if
+// it has its own key in BRIGHTLOCAL_API_KEY_<OWNER> (e.g. BRIGHTLOCAL_API_KEY_JWCLIENTS).
+// So justwords / jwclients see no BrightLocal unless explicitly given a key.
+export function brightlocalKeyFor(owner) {
+  const o = String(owner || 'agency').toUpperCase().replace(/[^A-Z0-9]+/g, '_');
+  if (process.env['BRIGHTLOCAL_API_KEY_' + o]) return process.env['BRIGHTLOCAL_API_KEY_' + o];
+  if (o === 'AGENCY') return process.env.BRIGHTLOCAL_API_KEY || '';
+  return '';
+}
+
+/** True when the given tenant (owner) has a BrightLocal API key. Agency-only by default. */
+export function brightlocalConfigured(owner) {
+  return Boolean(brightlocalKeyFor(owner));
 }
 
 const round = (n) => Math.round(+n || 0);
@@ -29,8 +40,7 @@ const pct1 = (n) => +(+n || 0).toFixed(1);
 
 // BrightLocal's current REST methods authenticate with the api-key alone (no
 // sig/expires signature). Reading an already-run report costs no credits.
-async function blGet(path, params = {}) {
-  const key = process.env.BRIGHTLOCAL_API_KEY;
+async function blGet(path, params = {}, key = process.env.BRIGHTLOCAL_API_KEY) {
   if (!key) throw new Error('No BrightLocal API key configured');
   const qs = new URLSearchParams({ 'api-key': key, ...params }).toString();
   const res = await fetch(`${BASE}${path}?${qs}`, { headers: { Accept: 'application/json' } });
@@ -57,8 +67,8 @@ const pickKey = (obj, ...keys) => {
 const unwrap = (j) => j.results || j.response?.results || j.response || j;
 
 // Find the first GBP report id for a location when none is stored.
-async function firstGbpReportId(locationId) {
-  const j = await blGet('/v4/gpw', { 'location-id': locationId });
+async function firstGbpReportId(locationId, key) {
+  const j = await blGet('/v4/gpw', { 'location-id': locationId }, key);
   const list = unwrap(j);
   const arr = Array.isArray(list) ? list : list.results || [];
   const first = arr.find((r) => pickKey(r, 'report_id', 'report-id'));
@@ -69,9 +79,11 @@ async function firstGbpReportId(locationId) {
 // Used by Sync to discover which BrightLocal reports exist and auto-map them to
 // the agency's clients. The report_name is usually "Business Name, CODE", so we
 // split off the business-name part for matching. Reading the list is free.
-export async function listGbpReports() {
+export async function listGbpReports(owner) {
+  const key = brightlocalKeyFor(owner);
+  if (!key) return { available: false, error: 'No BrightLocal API key for this tenant', reports: [] };
   try {
-    const j = await blGet('/v4/gpw');
+    const j = await blGet('/v4/gpw', {}, key);
     const list = unwrap(j);
     const arr = Array.isArray(list) ? list : list.results || [];
     const reports = arr
@@ -90,13 +102,15 @@ export async function listGbpReports() {
   }
 }
 
-export async function fetchBrightLocal(locationId, { gbpReportId } = {}) {
+export async function fetchBrightLocal(locationId, { gbpReportId, owner } = {}) {
   try {
+    const key = brightlocalKeyFor(owner);
+    if (!key) return { available: false, error: 'No BrightLocal API key for this tenant' };
     if (!locationId && !gbpReportId) return { available: false, error: 'No BrightLocal location configured' };
-    const reportId = gbpReportId || (await firstGbpReportId(locationId));
+    const reportId = gbpReportId || (await firstGbpReportId(locationId, key));
     if (!reportId) return { available: false, error: 'No BrightLocal GBP report found for this location' };
 
-    const j = await blGet(`/v4/gpw/${reportId}/results`);
+    const j = await blGet(`/v4/gpw/${reportId}/results`, {}, key);
     const root = unwrap(j);
     const summary = root.summary || {};
     const keywords = Array.isArray(root.keywords) ? root.keywords : [];
