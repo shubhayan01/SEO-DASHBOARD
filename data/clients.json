@@ -36,11 +36,11 @@
       }
     },
     "liveSnapshot": {
-      "collectedAt": "2026-12-01T10:16:13.772Z",
+      "collectedAt": "2026-12-07T10:58:57.635Z",
       "gsc": {
-        "clicks": 76,
-        "impressions": 15132,
-        "avgPosition": 20,
+        "clicks": 86,
+        "impressions": 17708,
+        "avgPosition": 26.6,
         "keywords": 12
       }
     }
@@ -94,7 +94,7 @@
     },
     "google": {
       "gscSiteUrl": "sc-domain:alphafloralsb.com",
-      "ga4PropertyId": "",
+      "ga4PropertyId": "348992700",
       "gbpLocationId": "",
       "gbpAccountId": "",
       "gbpMapUrl": "https://www.google.com/maps?cid=8413463367578477376",
@@ -117,10 +117,16 @@
       }
     },
     "liveSnapshot": {
-      "collectedAt": "2026-12-01T10:16:15.071Z",
+      "collectedAt": "2026-12-07T10:58:58.542Z",
+      "ga4": {
+        "sessions": 425255,
+        "users": 427131,
+        "conversions": 721,
+        "organic": 425255
+      },
       "gsc": {
-        "clicks": 1597,
-        "impressions": 226996,
+        "clicks": 1371,
+        "impressions": 179878,
         "avgPosition": 4.4,
         "keywords": 12
       }
@@ -234,11 +240,11 @@
       }
     },
     "liveSnapshot": {
-      "collectedAt": "2026-12-01T10:16:15.952Z",
+      "collectedAt": "2026-12-07T10:58:59.541Z",
       "gsc": {
-        "clicks": 366,
-        "impressions": 80217,
-        "avgPosition": 8.9,
+        "clicks": 280,
+        "impressions": 75492,
+        "avgPosition": 10.4,
         "keywords": 12
       }
     }
@@ -279,11 +285,11 @@
       }
     },
     "liveSnapshot": {
-      "collectedAt": "2026-12-01T10:16:17.491Z",
+      "collectedAt": "2026-12-07T10:59:00.484Z",
       "gsc": {
-        "clicks": 583,
-        "impressions": 110875,
-        "avgPosition": 7.4,
+        "clicks": 600,
+        "impressions": 123377,
+        "avgPosition": 7.9,
         "keywords": 12
       }
     }
@@ -324,11 +330,11 @@
       }
     },
     "liveSnapshot": {
-      "collectedAt": "2026-12-01T10:16:18.471Z",
+      "collectedAt": "2026-12-07T10:59:01.136Z",
       "gsc": {
-        "clicks": 192,
-        "impressions": 59527,
-        "avgPosition": 18.3,
+        "clicks": 158,
+        "impressions": 52315,
+        "avgPosition": 17.8,
         "keywords": 12
       }
     }
@@ -621,11 +627,11 @@
       }
     },
     "liveSnapshot": {
-      "collectedAt": "2026-12-01T10:16:19.347Z",
+      "collectedAt": "2026-12-07T10:59:01.985Z",
       "gsc": {
-        "clicks": 1518,
-        "impressions": 341653,
-        "avgPosition": 6.6,
+        "clicks": 1919,
+        "impressions": 419866,
+        "avgPosition": 5.7,
         "keywords": 12
       }
     }
@@ -825,7 +831,7 @@
     },
     "google": {
       "gscSiteUrl": "",
-      "ga4PropertyId": "",
+      "ga4PropertyId": "492358168",
       "gbpLocationId": "",
       "gbpAccountId": "",
       "gbpMapUrl": "https://www.google.com/maps?cid=13994821489731857646",
@@ -845,6 +851,34 @@
         "top10": 0,
         "reportUrl": "https://tools.brightlocal.com/seo-tools/admin/gpw/reports/view/756995",
         "collectedAt": "2026-10-31T06:33:03.177Z"
+      }
+    },
+    "keywords": [
+      "health almara"
+    ],
+    "rankSnapshot": {
+      "results": [
+        {
+          "keyword": "Almara Women's Clinic | Women's Health Clinics in Twin Cities",
+          "position": null,
+          "url": null
+        }
+      ],
+      "provider": "direct",
+      "keywords": [
+        "Almara Women's Clinic | Women's Health Clinics in Twin Cities"
+      ],
+      "keywordSource": "provided",
+      "note": "Direct scrape (no SERP API key) — Google may block server requests; set SERPER_API_KEY for reliable results.",
+      "checkedAt": "2026-12-07T09:04:26.466Z"
+    },
+    "liveSnapshot": {
+      "collectedAt": "2026-12-07T10:59:02.750Z",
+      "ga4": {
+        "sessions": 37644,
+        "users": 27964,
+        "conversions": 948,
+        "organic": 37644
       }
     }
   },
