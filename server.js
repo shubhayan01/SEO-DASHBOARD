@@ -45,10 +45,45 @@ const GROQ_MODEL = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile';
 const PSI_KEY = process.env.GOOGLE_PSI_KEY || '';
 
 // ---------- tiny JSON "database" ----------
+// The repo ships seed data in ./data (always travels with the deploy). In
+// production DATA_DIR points at a *separate* persistent disk (e.g. /data), so
+// that bundled seed is never read unless we copy it across. On a fresh/empty
+// disk, boot with the committed roster + logins instead of a blank portfolio
+// (which is why pushing seed to git alone never changed the live page).
+const SEED_DIR = path.join(__dirname, 'data');
+const SEED_CLIENTS_FILE = path.join(SEED_DIR, 'clients.json');
+const SEED_USERS_FILE = path.join(SEED_DIR, 'users.json');
+
+// Treat a missing file, invalid JSON, or an empty array as "no data yet".
+function isEmptyStore(file) {
+  if (!fs.existsSync(file)) return true;
+  try {
+    const d = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return !Array.isArray(d) || d.length === 0;
+  } catch {
+    return true;
+  }
+}
+// Copy the bundled seed onto the disk, but only when the disk has no data and
+// the seed is a different, non-empty file (so a populated disk is never
+// clobbered, and local dev — where SEED == target — is a no-op).
+function seedFromBundle(target, seed, label) {
+  if (seed === target) return false;
+  if (!isEmptyStore(target)) return false;
+  if (isEmptyStore(seed)) return false;
+  fs.copyFileSync(seed, target);
+  console.log(`Seeded ${label} from bundled data (${target}).`);
+  return true;
+}
+
 function ensureData() {
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+
+  const seededUsers = seedFromBundle(USERS_FILE, SEED_USERS_FILE, 'users.json');
+  seedFromBundle(CLIENTS_FILE, SEED_CLIENTS_FILE, 'clients.json');
+
   if (!fs.existsSync(CLIENTS_FILE)) fs.writeFileSync(CLIENTS_FILE, '[]');
-  if (!fs.existsSync(USERS_FILE)) {
+  if (!fs.existsSync(USERS_FILE) && !seededUsers) {
     const email = (process.env.ADMIN_EMAIL || 'admin@agency.com').toLowerCase();
     const pass = process.env.ADMIN_PASSWORD || 'admin123';
     const users = [{ id: 'u1', email, role: 'admin', clientId: null, passwordHash: bcrypt.hashSync(pass, 10) }];
