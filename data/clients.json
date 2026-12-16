@@ -1027,7 +1027,7 @@
       }
     },
     "liveSnapshot": {
-      "collectedAt": "2026-12-07T10:58:57.635Z",
+      "collectedAt": "2026-12-07T12:10:33.175Z",
       "gsc": {
         "clicks": 86,
         "impressions": 17708,
@@ -1042,8 +1042,8 @@
     "name": "Med-Vet Pharm",
     "url": "https://medvetpharm.com",
     "createdAt": "2026-08-11T04:57:01.678Z",
-    "lastScore": 69,
-    "lastAuditedAt": "2026-11-04T09:31:59.111Z",
+    "lastScore": 90,
+    "lastAuditedAt": "2026-12-10T04:16:04.021Z",
     "connectors": {
       "brightlocal": true
     },
@@ -1725,8 +1725,8 @@
     "name": "Alpha Floral",
     "url": "https://alphafloralsb.com",
     "createdAt": "2026-08-11T04:57:01.678Z",
-    "lastScore": 37,
-    "lastAuditedAt": "2026-11-04T09:32:57.266Z",
+    "lastScore": 42,
+    "lastAuditedAt": "2026-12-10T04:16:15.889Z",
     "connectors": {
       "brightlocal": true
     },
@@ -2762,20 +2762,103 @@
       }
     },
     "liveSnapshot": {
-      "collectedAt": "2026-12-07T10:58:58.542Z",
-      "ga4": {
-        "sessions": 425255,
-        "users": 427131,
-        "conversions": 721,
-        "organic": 425255
-      },
+      "collectedAt": "2026-12-07T12:10:33.743Z",
       "gsc": {
         "clicks": 1371,
         "impressions": 179878,
         "avgPosition": 4.4,
         "keywords": 12
+      },
+      "ga4": {
+        "sessions": 425358,
+        "users": 427197,
+        "conversions": 721,
+        "organic": 425358
       }
-    }
+    },
+    "rankSnapshot": {
+      "results": [
+        {
+          "keyword": "alpha floral santa barbara",
+          "position": null,
+          "url": null
+        },
+        {
+          "keyword": "santa barbara florist",
+          "position": null,
+          "url": null
+        },
+        {
+          "keyword": "flower delivery santa barbara",
+          "position": null,
+          "url": null
+        },
+        {
+          "keyword": "white rose meaning in relationship",
+          "position": null,
+          "url": null
+        },
+        {
+          "keyword": "santa barbara flowers",
+          "position": null,
+          "url": null
+        },
+        {
+          "keyword": "florist santa barbara",
+          "position": null,
+          "url": null
+        },
+        {
+          "keyword": "flowers santa barbara",
+          "position": null,
+          "url": null
+        },
+        {
+          "keyword": "santa barbara flower delivery",
+          "position": null,
+          "url": null
+        },
+        {
+          "keyword": "florists santa barbara",
+          "position": null,
+          "url": null
+        },
+        {
+          "keyword": "valentine's day flower bouquet",
+          "position": null,
+          "url": null
+        }
+      ],
+      "provider": "direct",
+      "keywords": [
+        "alpha floral santa barbara",
+        "santa barbara florist",
+        "flower delivery santa barbara",
+        "white rose meaning in relationship",
+        "santa barbara flowers",
+        "florist santa barbara",
+        "flowers santa barbara",
+        "santa barbara flower delivery",
+        "florists santa barbara",
+        "valentine's day flower bouquet"
+      ],
+      "keywordSource": "provided",
+      "note": "Direct scrape (no SERP API key) — Google may block server requests; set SERPER_API_KEY for reliable results.",
+      "checkedAt": "2026-12-16T09:28:30.386Z"
+    },
+    "keywords": [
+      "alpha floral santa barbara",
+      "alpha floral",
+      "santa barbara florist",
+      "flower delivery santa barbara",
+      "white rose meaning in relationship",
+      "santa barbara flowers",
+      "florist santa barbara",
+      "flowers santa barbara",
+      "santa barbara flower delivery",
+      "florists santa barbara",
+      "valentine's day flower bouquet"
+    ]
   },
   {
     "id": "a12ef594-291c-4817-bd30-d01664bb8228",
@@ -2784,7 +2867,7 @@
     "url": "https://imit.com/",
     "createdAt": "2026-08-11T04:57:01.678Z",
     "lastScore": 80,
-    "lastAuditedAt": "2026-11-04T09:34:34.263Z",
+    "lastAuditedAt": "2026-12-09T05:30:59.753Z",
     "connectors": {
       "brightlocal": true
     },
@@ -3572,7 +3655,7 @@
     "url": "https://valleyridgedental.com/",
     "createdAt": "2026-08-11T04:57:01.678Z",
     "lastScore": 100,
-    "lastAuditedAt": "2026-11-04T09:35:06.160Z",
+    "lastAuditedAt": "2026-12-09T05:31:34.871Z",
     "connectors": {
       "brightlocal": true
     },
@@ -4621,7 +4704,7 @@
     },
     "google": {
       "gscSiteUrl": "sc-domain:anokadental.com",
-      "ga4PropertyId": "",
+      "ga4PropertyId": "345190263",
       "gbpLocationId": "",
       "gbpAccountId": "",
       "gbpMapUrl": "https://www.google.com/maps?cid=3706399436111509002",
@@ -5651,13 +5734,77 @@
       }
     },
     "liveSnapshot": {
-      "collectedAt": "2026-12-07T10:58:59.541Z",
+      "collectedAt": "2026-12-07T12:10:36.549Z",
       "gsc": {
         "clicks": 280,
         "impressions": 75492,
         "avgPosition": 10.4,
         "keywords": 12
+      },
+      "ga4": {
+        "sessions": 982,
+        "users": 904,
+        "conversions": 14,
+        "organic": 982
       }
+    },
+    "rankSnapshot": {
+      "results": [
+        {
+          "keyword": "anoka dental",
+          "position": null,
+          "url": null
+        },
+        {
+          "keyword": "single tooth bridge",
+          "position": null,
+          "url": null
+        },
+        {
+          "keyword": "anoka dentist",
+          "position": null,
+          "url": null
+        },
+        {
+          "keyword": "dentist near me",
+          "position": null,
+          "url": null
+        },
+        {
+          "keyword": "bridge for front teeth",
+          "position": null,
+          "url": null
+        },
+        {
+          "keyword": "dentist anoka",
+          "position": null,
+          "url": null
+        },
+        {
+          "keyword": "one tooth bridge",
+          "position": null,
+          "url": null
+        },
+        {
+          "keyword": "temporary filling material",
+          "position": null,
+          "url": null
+        }
+      ],
+      "provider": "direct",
+      "keywords": [
+        "anoka dental",
+        "single tooth bridge",
+        "anoka dentist",
+        "dentist near me",
+        "bridge for front teeth",
+        "dentist anoka",
+        "one tooth bridge",
+        "temporary filling material"
+      ],
+      "keywordSource": "provided",
+      "note": "Direct scrape (no SERP API key) — Google may block server requests; set SERPER_API_KEY for reliable results.",
+      "checkedAt": "2026-12-07T11:41:35.330Z"
     }
   },
   {
@@ -5667,7 +5814,7 @@
     "url": "https://brooklynblvddental.com/",
     "createdAt": "2026-08-11T04:57:01.678Z",
     "lastScore": 100,
-    "lastAuditedAt": "2026-11-04T09:36:03.873Z",
+    "lastAuditedAt": "2026-12-09T05:32:29.401Z",
     "connectors": {
       "brightlocal": true
     },
@@ -6545,7 +6692,7 @@
       }
     },
     "liveSnapshot": {
-      "collectedAt": "2026-12-07T10:59:00.484Z",
+      "collectedAt": "2026-12-07T12:10:37.573Z",
       "gsc": {
         "clicks": 600,
         "impressions": 123377,
@@ -7597,7 +7744,7 @@
       }
     },
     "liveSnapshot": {
-      "collectedAt": "2026-12-07T10:59:01.136Z",
+      "collectedAt": "2026-12-07T12:10:38.610Z",
       "gsc": {
         "clicks": 158,
         "impressions": 52315,
@@ -12798,7 +12945,7 @@
     "url": "https://springcreekdental.net/",
     "createdAt": "2026-08-11T04:57:01.678Z",
     "lastScore": 91,
-    "lastAuditedAt": "2026-11-04T09:38:43.318Z",
+    "lastAuditedAt": "2026-12-09T05:34:58.357Z",
     "connectors": {
       "brightlocal": true
     },
@@ -15634,7 +15781,7 @@
       }
     },
     "liveSnapshot": {
-      "collectedAt": "2026-12-07T10:59:01.985Z",
+      "collectedAt": "2026-12-07T12:10:39.233Z",
       "gsc": {
         "clicks": 1919,
         "impressions": 419866,
@@ -15649,8 +15796,8 @@
     "name": "Guardian Property Management",
     "url": "https://www.guardianprop.com",
     "createdAt": "2026-08-11T04:57:01.678Z",
-    "lastScore": 85,
-    "lastAuditedAt": "2026-11-04T09:40:16.100Z",
+    "lastScore": 90,
+    "lastAuditedAt": "2026-12-09T05:36:10.430Z",
     "connectors": {
       "brightlocal": true
     },
@@ -20439,7 +20586,7 @@
     "google": {
       "gscSiteUrl": "sc-domain:helloalmara.com",
       "ga4PropertyId": "492358168",
-      "gbpLocationId": "",
+      "gbpLocationId": "ChIJ3wDkygHX94cRe5CzkCAvxq0",
       "gbpAccountId": "",
       "gbpMapUrl": "https://www.google.com/maps?cid=13994821489731857646",
       "gbpCid": "13994821489731857646"
@@ -20793,21 +20940,21 @@
     "rankSnapshot": {
       "results": [
         {
-          "keyword": "Almara Women's Clinic | Women's Health Clinics in Twin Cities",
+          "keyword": "health almara",
           "position": null,
           "url": null
         }
       ],
       "provider": "direct",
       "keywords": [
-        "Almara Women's Clinic | Women's Health Clinics in Twin Cities"
+        "health almara"
       ],
       "keywordSource": "provided",
       "note": "Direct scrape (no SERP API key) — Google may block server requests; set SERPER_API_KEY for reliable results.",
-      "checkedAt": "2026-12-07T09:04:26.466Z"
+      "checkedAt": "2026-12-07T11:38:01.440Z"
     },
     "liveSnapshot": {
-      "collectedAt": "2026-12-07T10:59:02.750Z",
+      "collectedAt": "2026-12-07T12:10:39.791Z",
       "ga4": {
         "sessions": 37644,
         "users": 27964,
@@ -20823,7 +20970,7 @@
     "url": "https://suncontrolmn.com/",
     "createdAt": "2026-08-11T04:57:01.678Z",
     "lastScore": 100,
-    "lastAuditedAt": "2026-11-04T09:42:29.142Z",
+    "lastAuditedAt": "2026-12-09T05:38:18.254Z",
     "connectors": {
       "brightlocal": true
     },
@@ -21773,7 +21920,7 @@
     "url": "https://solarsolutionsvero.com/",
     "createdAt": "2026-08-11T04:57:01.678Z",
     "lastScore": 100,
-    "lastAuditedAt": "2026-11-04T09:43:21.139Z",
+    "lastAuditedAt": "2026-12-09T05:38:38.899Z",
     "connectors": {
       "brightlocal": true
     },
@@ -22816,7 +22963,7 @@
     "url": "https://jdlaccess.com/",
     "createdAt": "2026-08-11T04:57:01.678Z",
     "lastScore": 95,
-    "lastAuditedAt": "2026-11-04T09:44:03.209Z",
+    "lastAuditedAt": "2026-12-09T05:39:13.665Z",
     "connectors": {
       "brightlocal": true
     },
@@ -22871,7 +23018,7 @@
     "owner": "justwords",
     "createdAt": "2026-09-14T00:00:00.000Z",
     "lastScore": 92,
-    "lastAuditedAt": "2026-11-04T09:44:51.379Z",
+    "lastAuditedAt": "2026-12-09T05:40:15.066Z",
     "google": {},
     "connectors": {},
     "brightlocal": {}
@@ -22883,7 +23030,7 @@
     "owner": "justwords",
     "createdAt": "2026-09-14T00:00:00.000Z",
     "lastScore": 95,
-    "lastAuditedAt": "2026-11-04T09:45:12.234Z",
+    "lastAuditedAt": "2026-12-09T05:40:28.824Z",
     "google": {},
     "connectors": {},
     "brightlocal": {}
