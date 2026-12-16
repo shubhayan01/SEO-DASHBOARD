@@ -76,8 +76,35 @@ function seedFromBundle(target, seed, label) {
   return true;
 }
 
+// One-shot FORCE_RESEED: overwrite the disk store with the bundled seed even
+// when the disk is already populated — the escape hatch for a persistent disk
+// that predates the committed snapshots (git pushes to the seed never reach it
+// otherwise). Keyed by a token recorded on disk, so it runs ONCE per token
+// value: safe to leave the env var set, and it will NOT re-wipe live edits on
+// every redeploy. Bump the token (e.g. a new date) to reseed again later.
+const RESEED_MARKER = path.join(DATA_DIR, '.reseed-token');
+function forceReseedIfRequested() {
+  const token = (process.env.FORCE_RESEED || '').trim();
+  if (!token) return false;
+  let applied = '';
+  try { applied = fs.readFileSync(RESEED_MARKER, 'utf8').trim(); } catch {}
+  if (token === applied) return false;
+  let did = false;
+  if (SEED_CLIENTS_FILE !== CLIENTS_FILE && !isEmptyStore(SEED_CLIENTS_FILE)) {
+    fs.copyFileSync(SEED_CLIENTS_FILE, CLIENTS_FILE); did = true;
+  }
+  if (SEED_USERS_FILE !== USERS_FILE && !isEmptyStore(SEED_USERS_FILE)) {
+    fs.copyFileSync(SEED_USERS_FILE, USERS_FILE); did = true;
+  }
+  try { fs.writeFileSync(RESEED_MARKER, token); } catch {}
+  console.warn(`FORCE_RESEED applied (token="${token}") — disk store overwritten from bundled seed.`);
+  return did;
+}
+
 function ensureData() {
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+
+  if (forceReseedIfRequested()) return;
 
   const seededUsers = seedFromBundle(USERS_FILE, SEED_USERS_FILE, 'users.json');
   seedFromBundle(CLIENTS_FILE, SEED_CLIENTS_FILE, 'clients.json');
