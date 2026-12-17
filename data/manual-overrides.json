@@ -11,6 +11,9 @@
         "impressions": 129600,
         "ctr": 0.8,
         "avgPosition": 4.7,
+        "labels": ["Nov 17","Nov 18","Nov 19","Nov 20","Nov 21","Nov 22","Nov 23","Nov 24","Nov 25","Nov 26","Nov 27","Nov 28","Nov 29","Nov 30","Dec 1","Dec 2","Dec 3","Dec 4","Dec 5","Dec 6","Dec 7","Dec 8","Dec 9","Dec 10","Dec 11","Dec 12","Dec 13","Dec 14","Dec 15","Dec 16"],
+        "clicksSeries": [34,36,35,32,24,26,34,36,39,40,34,25,29,38,38,41,45,38,26,31,43,42,43,48,43,28,33,48,46,45],
+        "impressionsSeries": [3990,4211,4112,3719,2792,3119,4001,4225,4590,4690,4064,2940,3448,4529,4505,4857,5248,4524,3080,3693,5098,4898,5053,5707,5076,3268,3855,5624,5424,5260],
         "topQueries": [
           { "query": "alpha floral santa barbara", "clicks": 83, "impressions": 151, "ctr": 55, "position": 1 },
           { "query": "alpha floral", "clicks": 46, "impressions": 146, "ctr": 31.5, "position": 1 },
@@ -77,6 +80,7 @@
         "conversions": 759,
         "conversionRate": 0.2,
         "organic": 0,
+        "sessionsSeries": [9733,10272,10032,9071,6809,7608,9758,10304,11194,11439,9913,7170,8410,11046,10988,11846,12799,11034,7513,9007,12434,11946,12324,13920,12381,7972,9401,13717,13229,12830],
         "topLandingPages": [
           { "path": "(not set)", "sessions": 1400, "convRate": 0.5 },
           { "path": "/", "sessions": 1400, "convRate": 12.4 },
