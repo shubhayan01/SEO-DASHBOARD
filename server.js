@@ -54,6 +54,21 @@ const SEED_DIR = path.join(__dirname, 'data');
 const SEED_CLIENTS_FILE = path.join(SEED_DIR, 'clients.json');
 const SEED_USERS_FILE = path.join(SEED_DIR, 'users.json');
 
+// Manually-entered real client data (data/manual-overrides.json), keyed by
+// client id or slug. Ships with the deploy and is applied over a client's
+// liveSnapshot at dashboard read time — so real figures typed in by hand show
+// on the live site after a normal push, with no scrape, no Sync, and no disk
+// reseed. Re-read on each call so edits take effect without a restart.
+const MANUAL_OVERRIDES_FILE = path.join(SEED_DIR, 'manual-overrides.json');
+function manualOverrideFor(client) {
+  try {
+    const all = JSON.parse(fs.readFileSync(MANUAL_OVERRIDES_FILE, 'utf8'));
+    return all[client.id] || all[client.slug] || null;
+  } catch {
+    return null;
+  }
+}
+
 // Treat a missing file, invalid JSON, or an empty array as "no data yet".
 function isEmptyStore(file) {
   if (!fs.existsSync(file)) return true;
@@ -484,32 +499,37 @@ async function resolveDashboard(client) {
     }
   }
 
-  // Fall back to the cached Google snapshot (REAL totals saved by the last Sync
-  // into client.liveSnapshot) whenever the live GSC/GA4 fetch didn't return — so
-  // the headline Search Console / GA4 numbers show instead of an empty state.
-  // The snapshot holds aggregates only (no per-query / per-page breakdown), so we
-  // surface the real totals and blank the detail widgets rather than fall back to
-  // mock rows: accurate-only means a number we didn't collect is shown as "no data".
-  const snap = client.liveSnapshot || {};
+  // Fall back to a cached/manually-entered Google snapshot whenever the live
+  // GSC/GA4 fetch didn't return — so real figures show instead of an empty
+  // state. The source is the client's liveSnapshot, but a hand-entered
+  // data/manual-overrides.json entry (keyed by id/slug) takes precedence: it
+  // lets the agency type Search Console / GA4 numbers straight from Google with
+  // no scrape. Whatever detail the snapshot carries (top queries, countries,
+  // devices, keyword rankings, landing pages, channels) is shown as-is; any
+  // field it lacks is blanked rather than filled from mock — accurate-only means
+  // a number we didn't actually collect is never invented.
+  const override = manualOverrideFor(client);
+  const snap = (override && override.liveSnapshot) ? override.liveSnapshot : (client.liveSnapshot || {});
   if (sources.gsc !== 'live' && snap.gsc && (snap.gsc.clicks != null || snap.gsc.impressions != null)) {
     const gs = snap.gsc;
     const sc = data.searchConsole;
     if (gs.clicks != null) sc.clicks = gs.clicks;
     if (gs.impressions != null) sc.impressions = gs.impressions;
-    sc.ctr = gs.clicks != null && gs.impressions ? +((gs.clicks / gs.impressions) * 100).toFixed(1) : sc.ctr;
+    sc.ctr = gs.ctr != null ? gs.ctr
+      : (gs.clicks != null && gs.impressions ? +((gs.clicks / gs.impressions) * 100).toFixed(1) : sc.ctr);
     if (gs.avgPosition != null) { sc.avgPosition = gs.avgPosition; data.overview.avgPosition.value = gs.avgPosition; }
-    // No daily breakdown in the snapshot — don't fabricate a trend line.
-    sc.clicksSeries = [];
-    sc.impressionsSeries = [];
-    sc.labels = [];
+    // Use a real daily series if provided, else don't fabricate a trend line.
+    sc.clicksSeries = Array.isArray(gs.clicksSeries) ? gs.clicksSeries : [];
+    sc.impressionsSeries = Array.isArray(gs.impressionsSeries) ? gs.impressionsSeries : [];
+    sc.labels = Array.isArray(gs.labels) ? gs.labels : [];
     sc.cached = true;
     sc.collectedAt = snap.collectedAt ?? null;
-    // Per-query / country / device / ranking detail wasn't captured by Sync.
-    data.topQueries = [];
-    data.gscCountries = [];
-    data.gscDevices = [];
-    data.keywordRankings = [];
-    data.keywordDistribution = { top3: 0, p4_10: 0, p11_20: 0, p21_50: 0, p51_100: 0 };
+    // Detail widgets: real rows when supplied, otherwise blank (never mock).
+    data.topQueries = Array.isArray(gs.topQueries) ? gs.topQueries : [];
+    data.gscCountries = Array.isArray(gs.countries) ? gs.countries : [];
+    data.gscDevices = Array.isArray(gs.devices) ? gs.devices : [];
+    data.keywordRankings = Array.isArray(gs.keywordRankings) ? gs.keywordRankings : [];
+    data.keywordDistribution = gs.keywordDistribution || { top3: 0, p4_10: 0, p11_20: 0, p21_50: 0, p51_100: 0 };
     sources.gsc = 'live';
   }
   if (sources.ga4 !== 'live' && snap.ga4 && (snap.ga4.sessions != null || snap.ga4.users != null)) {
@@ -517,10 +537,16 @@ async function resolveDashboard(client) {
     const g = data.ga4;
     if (ga.sessions != null) g.sessions = ga.sessions;
     if (ga.users != null) g.users = ga.users;
+    if (ga.newUsers != null) g.newUsers = ga.newUsers;
+    if (ga.engagementRate != null) g.engagementRate = ga.engagementRate;
+    if (ga.avgEngagementSec != null) g.avgEngagementSec = ga.avgEngagementSec;
+    if (ga.bounceRate != null) g.bounceRate = ga.bounceRate;
     if (ga.conversions != null) g.conversions = ga.conversions;
+    if (ga.conversionRate != null) g.conversionRate = ga.conversionRate;
     if (ga.organic != null && data.overview?.organicTraffic) data.overview.organicTraffic.value = ga.organic;
-    g.sessionsSeries = [];
-    g.topLandingPages = [];
+    g.sessionsSeries = Array.isArray(ga.sessionsSeries) ? ga.sessionsSeries : [];
+    if (Array.isArray(ga.topLandingPages)) g.topLandingPages = ga.topLandingPages;
+    if (Array.isArray(ga.channels)) g.channels = ga.channels;
     g.cached = true;
     g.collectedAt = snap.collectedAt ?? null;
     sources.ga4 = 'live';

@@ -8,6 +8,7 @@ data/*.json
 # free tier, but this seed data always will.
 !data/clients.json
 !data/users.json
+!data/manual-overrides.json
 data/*.csv
 data/.chrome-profile/
 !data/.gitkeep

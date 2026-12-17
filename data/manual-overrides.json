@@ -1,0 +1,98 @@
+{
+  "_README": "Manually-entered real client data, keyed by client id (or slug). Applied over client.liveSnapshot at dashboard read time — no scraping, no Sync, survives deploys without a reseed. To add/update a client: paste its real Search Console / GA4 figures under its id below.",
+
+  "4dfa203b-abfe-4058-a8ec-c99922482017": {
+    "name": "Alpha Floral",
+    "liveSnapshot": {
+      "collectedAt": "2026-12-16T00:00:00.000Z",
+      "range": "Last 6 months",
+      "gsc": {
+        "clicks": 1100,
+        "impressions": 129600,
+        "ctr": 0.8,
+        "avgPosition": 4.7,
+        "topQueries": [
+          { "query": "alpha floral santa barbara", "clicks": 83, "impressions": 151, "ctr": 55, "position": 1 },
+          { "query": "alpha floral", "clicks": 46, "impressions": 146, "ctr": 31.5, "position": 1 },
+          { "query": "santa barbara florist", "clicks": 34, "impressions": 228, "ctr": 14.9, "position": 7 },
+          { "query": "flower delivery santa barbara", "clicks": 25, "impressions": 304, "ctr": 8.2, "position": 6 },
+          { "query": "white rose meaning in relationship", "clicks": 19, "impressions": 2100, "ctr": 0.9, "position": 3 },
+          { "query": "santa barbara flowers", "clicks": 15, "impressions": 99, "ctr": 15.2, "position": 5 },
+          { "query": "florist santa barbara", "clicks": 13, "impressions": 123, "ctr": 10.6, "position": 4 },
+          { "query": "flowers santa barbara", "clicks": 13, "impressions": 119, "ctr": 10.9, "position": 5 },
+          { "query": "santa barbara flower delivery", "clicks": 12, "impressions": 273, "ctr": 4.4, "position": 6 },
+          { "query": "florists santa barbara", "clicks": 7, "impressions": 45, "ctr": 15.6, "position": 6 },
+          { "query": "santa barbara florists", "clicks": 7, "impressions": 80, "ctr": 8.8, "position": 6 },
+          { "query": "flower shop santa barbara", "clicks": 6, "impressions": 58, "ctr": 10.3, "position": 4 },
+          { "query": "flower shops santa barbara", "clicks": 6, "impressions": 66, "ctr": 9.1, "position": 4 },
+          { "query": "friendship flower", "clicks": 6, "impressions": 563, "ctr": 1.1, "position": 5 },
+          { "query": "white rose meaning", "clicks": 6, "impressions": 6300, "ctr": 0.1, "position": 6 },
+          { "query": "white roses meaning", "clicks": 6, "impressions": 3500, "ctr": 0.2, "position": 6 },
+          { "query": "flower meaning friendship", "clicks": 5, "impressions": 129, "ctr": 3.9, "position": 4 },
+          { "query": "flower shops in santa barbara", "clicks": 5, "impressions": 21, "ctr": 23.8, "position": 4 },
+          { "query": "santa barbara florist delivery", "clicks": 5, "impressions": 39, "ctr": 12.8, "position": 6 },
+          { "query": "white flower meaning in relationship", "clicks": 5, "impressions": 370, "ctr": 1.4, "position": 3 },
+          { "query": "best florist in santa barbara, ca", "clicks": 4, "impressions": 33, "ctr": 12.1, "position": 5 },
+          { "query": "florist in santa barbara", "clicks": 4, "impressions": 60, "ctr": 6.7, "position": 6 },
+          { "query": "florist near me", "clicks": 4, "impressions": 59, "ctr": 6.8, "position": 7 },
+          { "query": "florists in santa barbara", "clicks": 4, "impressions": 24, "ctr": 16.7, "position": 4 },
+          { "query": "flowers for friendship", "clicks": 4, "impressions": 253, "ctr": 1.6, "position": 5 }
+        ],
+        "countries": [
+          { "country": "usa", "clicks": 703 },
+          { "country": "ind", "clicks": 71 },
+          { "country": "phl", "clicks": 52 },
+          { "country": "idn", "clicks": 24 },
+          { "country": "can", "clicks": 13 },
+          { "country": "tur", "clicks": 12 }
+        ],
+        "devices": [
+          { "device": "Mobile", "share": 59, "color": "#4f8cff" },
+          { "device": "Desktop", "share": 39, "color": "#2ecc71" },
+          { "device": "Tablet", "share": 2, "color": "#a56bff" }
+        ],
+        "keywordRankings": [
+          { "keyword": "alpha floral santa barbara", "position": 1, "change": 0, "volume": 151, "difficulty": null, "intent": "—" },
+          { "keyword": "alpha floral", "position": 1, "change": 0, "volume": 146, "difficulty": null, "intent": "—" },
+          { "keyword": "santa barbara florist", "position": 7, "change": 0, "volume": 228, "difficulty": null, "intent": "—" },
+          { "keyword": "flower delivery santa barbara", "position": 6, "change": 0, "volume": 304, "difficulty": null, "intent": "—" },
+          { "keyword": "white rose meaning in relationship", "position": 3, "change": 0, "volume": 2100, "difficulty": null, "intent": "—" },
+          { "keyword": "santa barbara flowers", "position": 5, "change": 0, "volume": 99, "difficulty": null, "intent": "—" },
+          { "keyword": "florist santa barbara", "position": 4, "change": 0, "volume": 123, "difficulty": null, "intent": "—" },
+          { "keyword": "flowers santa barbara", "position": 5, "change": 0, "volume": 119, "difficulty": null, "intent": "—" },
+          { "keyword": "santa barbara flower delivery", "position": 6, "change": 0, "volume": 273, "difficulty": null, "intent": "—" },
+          { "keyword": "florists santa barbara", "position": 6, "change": 0, "volume": 45, "difficulty": null, "intent": "—" },
+          { "keyword": "santa barbara florists", "position": 6, "change": 0, "volume": 80, "difficulty": null, "intent": "—" },
+          { "keyword": "flower shop santa barbara", "position": 4, "change": 0, "volume": 58, "difficulty": null, "intent": "—" }
+        ],
+        "keywordDistribution": { "top3": 453, "p4_10": 1100, "p11_20": 1500, "p21_50": 2500, "p51_100": 2800 }
+      },
+      "ga4": {
+        "sessions": 316100,
+        "users": 326400,
+        "newUsers": 321800,
+        "engagementRate": 1.8,
+        "avgEngagementSec": 6,
+        "bounceRate": 98.2,
+        "conversions": 759,
+        "conversionRate": 0.2,
+        "organic": 0,
+        "topLandingPages": [
+          { "path": "(not set)", "sessions": 1400, "convRate": 0.5 },
+          { "path": "/", "sessions": 1400, "convRate": 12.4 },
+          { "path": "/blog/12-best-apology-flowers-to-say-i-m-sorry-and-means/", "sessions": 145, "convRate": 0 },
+          { "path": "/blog/what-do-white-roses-mean-in-love-and-relationships/", "sessions": 108, "convRate": 0 },
+          { "path": "/blog/12-best-flowers-that-symbolize-friendship/", "sessions": 107, "convRate": 0 }
+        ],
+        "channels": [
+          { "channel": "Direct", "value": 99, "color": "#2ecc71" },
+          { "channel": "Unassigned", "value": 1, "color": "#94a3b8" },
+          { "channel": "Organic Search", "value": 0, "color": "#4f8cff" },
+          { "channel": "Organic Social", "value": 0, "color": "#a56bff" },
+          { "channel": "Email", "value": 0, "color": "#f5b83d" },
+          { "channel": "AI Assistant", "value": 0, "color": "#ff5f5f" }
+        ]
+      }
+    }
+  }
+}
