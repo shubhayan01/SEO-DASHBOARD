@@ -484,6 +484,48 @@ async function resolveDashboard(client) {
     }
   }
 
+  // Fall back to the cached Google snapshot (REAL totals saved by the last Sync
+  // into client.liveSnapshot) whenever the live GSC/GA4 fetch didn't return — so
+  // the headline Search Console / GA4 numbers show instead of an empty state.
+  // The snapshot holds aggregates only (no per-query / per-page breakdown), so we
+  // surface the real totals and blank the detail widgets rather than fall back to
+  // mock rows: accurate-only means a number we didn't collect is shown as "no data".
+  const snap = client.liveSnapshot || {};
+  if (sources.gsc !== 'live' && snap.gsc && (snap.gsc.clicks != null || snap.gsc.impressions != null)) {
+    const gs = snap.gsc;
+    const sc = data.searchConsole;
+    if (gs.clicks != null) sc.clicks = gs.clicks;
+    if (gs.impressions != null) sc.impressions = gs.impressions;
+    sc.ctr = gs.clicks != null && gs.impressions ? +((gs.clicks / gs.impressions) * 100).toFixed(1) : sc.ctr;
+    if (gs.avgPosition != null) { sc.avgPosition = gs.avgPosition; data.overview.avgPosition.value = gs.avgPosition; }
+    // No daily breakdown in the snapshot — don't fabricate a trend line.
+    sc.clicksSeries = [];
+    sc.impressionsSeries = [];
+    sc.labels = [];
+    sc.cached = true;
+    sc.collectedAt = snap.collectedAt ?? null;
+    // Per-query / country / device / ranking detail wasn't captured by Sync.
+    data.topQueries = [];
+    data.gscCountries = [];
+    data.gscDevices = [];
+    data.keywordRankings = [];
+    data.keywordDistribution = { top3: 0, p4_10: 0, p11_20: 0, p21_50: 0, p51_100: 0 };
+    sources.gsc = 'live';
+  }
+  if (sources.ga4 !== 'live' && snap.ga4 && (snap.ga4.sessions != null || snap.ga4.users != null)) {
+    const ga = snap.ga4;
+    const g = data.ga4;
+    if (ga.sessions != null) g.sessions = ga.sessions;
+    if (ga.users != null) g.users = ga.users;
+    if (ga.conversions != null) g.conversions = ga.conversions;
+    if (ga.organic != null && data.overview?.organicTraffic) data.overview.organicTraffic.value = ga.organic;
+    g.sessionsSeries = [];
+    g.topLandingPages = [];
+    g.cached = true;
+    g.collectedAt = snap.collectedAt ?? null;
+    sources.ga4 = 'live';
+  }
+
   // Accurate-only: no estimates, no synthetic. Any source that did NOT come back
   // live is marked 'none' so the UI shows an honest "not connected" state instead
   // of the mock baseline. The mock figures stay in `data` only to keep the object
